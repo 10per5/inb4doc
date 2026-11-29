@@ -26,6 +26,13 @@ export enum AppEvent {
   HistoryNavigate = "history-navigate",
   SidebarReload = "sidebar-reload",
   SidebarActive = "sidebar-active",
+  /** The open-document tab strip changed (open/close/rename). */
+  TabsChanged = "tabs-changed",
+  /** Which editor pane has focus changed (split view). */
+  PaneFocusChanged = "pane-focus-changed",
+  /** A pane was added/removed (split view on/off). */
+  PanesChanged = "panes-changed",
+  SplitToggleRequested = "split-toggle-requested",
   SidebarNewItemRequested = "sidebar-new-item-requested",
   SidebarDeleteRequested = "sidebar-delete-requested",
   SidebarRenameRequested = "sidebar-rename-requested",
@@ -126,6 +133,10 @@ export enum AppEvent {
 export interface AppEventPayloads {
   [AppEvent.Navigate]:              { path: string; query?: string; matchIndex?: number; blockText?: string; headingPath?: string[] }
   [AppEvent.HistoryNavigate]:       { path: string }
+  [AppEvent.TabsChanged]:           void
+  [AppEvent.PaneFocusChanged]:      { pane: "a" | "b" }
+  [AppEvent.PanesChanged]:          void
+  [AppEvent.SplitToggleRequested]:  void
   [AppEvent.SidebarReload]:         void
   [AppEvent.SidebarActive]:         { path: string }
   [AppEvent.SidebarNewItemRequested]: { parentPath: string; isFolder: boolean }
@@ -145,7 +156,7 @@ export interface AppEventPayloads {
   [AppEvent.FileJumpRequested]:     void
   [AppEvent.FileStepRequested]:     { delta: number }
 
-  [AppEvent.EditorChanged]:         { path: string; md: string; baseCanonical?: string }
+  [AppEvent.EditorChanged]:         { path: string; md: string; baseCanonical?: string; pane?: string }
   [AppEvent.OutlineChanged]:        void
   [AppEvent.DirtyChanged]:          { count: number; bytes: number; singleDirtyPath?: string; currentPath?: string; dirtyPaths: string[]; bytesByPath?: Record<string, number> }
   [AppEvent.DirtyClicked]:          void

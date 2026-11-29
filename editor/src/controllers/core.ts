@@ -15,6 +15,7 @@ import DockController from "./dock-controller"
 import NavigationController from "./navigation-controller"
 import EditToolbarController from "./edit-toolbar-controller"
 import StatusBarController from "./statusbar-controller"
+import TabsController from "./tabs-controller"
 
 export interface ControllerRegistration {
   name: string
@@ -39,6 +40,7 @@ const coreRegistrations: ControllerRegistration[] = [
   { name: "navigation", controller: NavigationController },
   { name: "update", controller: UpdateController },
   { name: "statusbar", controller: StatusBarController },
+  { name: "tabs", controller: TabsController },
 ]
 
 export function registerCoreControllers(app: Application): void {

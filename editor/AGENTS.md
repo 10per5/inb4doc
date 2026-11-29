@@ -968,3 +968,66 @@ owns it via `src/plugins/spellcheck.ts` — `spellcheck` + `lang` on
 through `::spelling-error` / `::grammar-error`
 (`src/styles/editor/spellcheck.css`). Adding features here means adding CSS +
 DOM attributes, never a new dictionary.
+
+## Document tabs
+
+`#doc-tabs` (shell.eta, first child of `.book-content`) is `TabsController`
+(core-registered), fed by `src/stores/tabs-store.ts`. A `TabGroup` is one strip
+of open paths; the app has one editor, so there is one group (`tabsStore`). A
+split view would own one `TabGroup` per pane and route `Navigate` to the focused
+one — do not grow `TabGroup` into a multi-pane store.
+
+- **Opening is observed, not driven:** the controller adds a tab on
+  `SidebarActive` (emitted after a document has loaded). Clicking a tab only
+  emits `Navigate`; closing the active tab emits `Navigate` to the neighbour.
+  Never navigate from the store.
+- **Identity follows the cache:** `movePageState()` (navigation-service) renames
+  the tab, `deletePages` closes it (folders close everything under them).
+  Folder renames keep old paths until flush, so tabs stay on those too.
+- **Visibility** = `prefsStore.showTabs` (Preferences ▸ Accessibility) AND
+  ≥768px AND not `isMobileDock()` AND ≥2 tabs. While shown it sets `--tab-bar-h`
+  on `#app`; the sticky `.app-toolbar` uses it as `top` (lib/style/layout.css),
+  so keep both sticky and in that order.
+- Tab lists persist per provider (see Split view ▸ Workspace restore).
+
+## Split view (two editor panes)
+
+View ▸ Split view adds pane **B** beside pane **A** (`services/split-service.ts`).
+Each pane is its own `EditorController` (`data-pane="a|b"`, class `.editor-pane`)
+with its own ProseMirror state, source textarea, skeleton, current path and tab
+strip (`tabsFor(pane)`); B is built at runtime from A's markup pieces, so id-based
+CSS selectors are written `:is(#editor-area, .pane-b)` / `:is(#inb4doc-editor,
+.pane-b .pane-editor)` — keep that form when adding editor-area rules.
+
+- **`stores/pane-hub.ts` is the only registry.** Exactly one pane is *focused*
+  (focus follows `focusin`/`pointerdown` on the pane, strips included). Services
+  hold `editorHub.proxy`, a `Proxy` that forwards to the focused pane, so
+  `nav.editor.loadContent()` / `cache.editor.getCurrentContent()` act on the pane
+  the user is in. Never capture a pane's controller or its elements in a service
+  at construction time; ask the hub when you need it.
+- **Focus switch = current-document switch.** `NavigationService.syncToFocusedPane`
+  adopts the focused pane's path (cache current path, URL, sidebar highlight,
+  meta panel, dirty badge, tint) without loading anything.
+- **App-wide command subscriptions are registered once**, by pane A's controller
+  (toolbar commands, link dialog), and resolve the focused pane per event.
+  Subscribing per pane would run every command twice, and a "no editor yet" path
+  (`CreateFirstPage`) would fire from the idle pane.
+- **Same file in both panes**: the dirty plugin tags `EditorChanged` with `pane`;
+  the other pane adopts the text (`adoptPeerContent`) after priming its
+  `lastSetContent` with its own serialization of it, so adopting is not an edit
+  and cannot echo back. Edits are stored per *path* (pending ops), never per pane.
+- **Scrolling**: in split mode `.book-layout` stops scrolling and each pane
+  scrolls itself; `scrollContainer()` returns the focused pane then.
+- **In-pane views are per pane.** `ViewService` keeps one `PaneViewState` per pane
+  (current view, handlers, no-file / empty-folder paths); `st` is the focused
+  pane's. `initPane()` binds a pane's closures at setup time via `setupTarget`;
+  `syncPanes()` (on `PanesChanged`) builds B's. Phone fullviews exist for pane A
+  only (split never coexists with the dock).
+- **Narrow windows close the split** (`split-service` media listener, <768px).
+- **Workspace restore** (`services/workspace-service.ts`): tab lists, which tab is
+  active, split on/off and focus are saved per provider (`STORE_WORKSPACE`) and
+  restored after the first document loads. Only paths are stored; vanished paths
+  are dropped, and the document the app opened on stays active in A. Persistence
+  starts *after* restore reads, so boot cannot overwrite the saved layout.
+- Closing B's last tab, or View ▸ Split view again, tears B down; unsaved edits
+  are already in the pending ops.

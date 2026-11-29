@@ -13,6 +13,7 @@ export enum PrefsSection {
   Editor,
   Navigation,
   Storage,
+  Accessibility,
 }
 
 export interface PrefsSectionMeta {
@@ -42,6 +43,12 @@ export const prefsSections: Record<PrefsSection, PrefsSectionMeta> = {
     description: "What the file tree shows.",
     icon: "bookStack",
   },
+  [PrefsSection.Accessibility]: {
+    id: "accessibility",
+    label: "Accessibility",
+    description: "Optional interface aids.",
+    icon: "accessibility",
+  },
   [PrefsSection.Storage]: {
     id: "storage",
     label: "Storage",
@@ -54,6 +61,7 @@ export const PREFS_SECTION_ORDER: PrefsSection[] = [
   PrefsSection.General,
   PrefsSection.Editor,
   PrefsSection.Navigation,
+  PrefsSection.Accessibility,
   PrefsSection.Storage,
 ];
 

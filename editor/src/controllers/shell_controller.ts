@@ -6,6 +6,7 @@
  * ViewService), and wires event subscriptions.
  */
 
+import { editorHub } from "@/stores/pane-hub";
 import { Controller } from "@hotwired/stimulus"
 import type { EditorInstance } from "@/config/editor-config"
 import { applyThemeFromPrefs } from "@/utils/theme";
@@ -118,7 +119,11 @@ export default class Shell extends Controller {
     if (this.appInitialized) return
     this.appInitialized = true
 
-    this.editor = outlet
+    // Services address "the editor" through the hub proxy, which forwards to
+    // whichever pane is focused (one pane, or two in split view).
+    void outlet
+    this.editor = editorHub.proxy
+    void import("@/services/split-service").then((m) => m.startSplit())
     this.initializeApp()
   }
 
@@ -398,6 +403,13 @@ export default class Shell extends Controller {
     await this.nav.loadSidebar()
     this.editor.hideSkeleton()
     dirtyTrackingService.recompute()
+    // Tabs and split layout from the last session (large viewports only).
+    if (window.matchMedia("(min-width: 768px)").matches && !isMobileDock()) {
+      void import("@/services/workspace-service").then(async (m) => {
+        m.startWorkspacePersistence()
+        await m.restoreWorkspace((p) => this.cache.pathExists(p))
+      })
+    }
     this.checkInitialShareUri()
   }
 
@@ -484,7 +496,7 @@ export default class Shell extends Controller {
     this.unsubs = []
     this.toolbarStore?.destroy()
     this.uiService?.destroy()
-    this.editor?.destroy()
+    editorHub.all().forEach((pane) => pane.destroy())
     this.cache?.destroy()
     this.nav?.destroy()
     this.view?.destroy()

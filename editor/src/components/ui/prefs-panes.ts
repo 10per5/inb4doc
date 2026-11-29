@@ -17,6 +17,7 @@ import renderGeneral from "@/eta/views/prefs/section-general"
 import renderEditor from "@/eta/views/prefs/section-editor"
 import renderNavigation from "@/eta/views/prefs/section-navigation"
 import renderStorage from "@/eta/views/prefs/section-storage"
+import renderAccessibility from "@/eta/views/prefs/section-accessibility"
 
 const ICONS = icons as unknown as Record<string, string>
 
@@ -147,7 +148,12 @@ export function buildPrefsPanes(active: PrefsSection, controller = "prefs"): Pre
   const rootFolders = getRootFolders()
 
   const htmlFor: Record<PrefsSection, string> = {
-    [PrefsSection.General]: renderGeneral({ prefs, controller, icons: ICONS }),
+    [PrefsSection.General]: renderGeneral({
+      prefs,
+      controller,
+      icons: ICONS,
+      showUpdates: hasFunc(AppFunc.MobileBridge),
+    }),
     [PrefsSection.Editor]: renderEditor({
       prefs,
       controller,
@@ -167,6 +173,11 @@ export function buildPrefsPanes(active: PrefsSection, controller = "prefs"): Pre
       hasProjectTable: rootFolders.length > 0,
       rootFolderCount: rootFolders.length,
       canOpenProject: hasFunc(AppFunc.ProjectPicker),
+    }),
+    [PrefsSection.Accessibility]: renderAccessibility({
+      prefs,
+      controller,
+      icons: ICONS,
     }),
     [PrefsSection.Storage]: renderStorage({
       prefs,

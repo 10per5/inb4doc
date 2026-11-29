@@ -9,6 +9,19 @@
       </span>
     </label>
   </div>
+  <% if (it.showUpdates) { %>
+  <div class="prefs-section">
+    <div class="prefs-section-title">Updates</div>
+    <label class="prefs-row">
+      <input type="checkbox" id="inb4doc-auto-update-checkbox" <%= it.prefs.mobileAutoUpdate ? "checked" : "" %> data-action="change-><%= it.controller %>#mobileAutoUpdateChanged">
+      <span class="prefs-row-text">
+        <span class="prefs-row-label">Update automatically</span>
+        <span class="prefs-row-hint">Download new versions in the background. Off — you are told once per session and update from here.</span>
+      </span>
+    </label>
+    <button type="button" class="btn prefs-inline-btn" data-action="click-><%= it.controller %>#updateNow">Update</button>
+  </div>
+  <% } %>
   <div class="prefs-section">
     <div class="prefs-section-title">Appearance</div>
     <label class="prefs-row">

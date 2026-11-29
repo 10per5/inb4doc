@@ -55,6 +55,35 @@ function isInStack(toast: HTMLElement): boolean {
   return toast.parentElement?.id === "prdc-toast-stack";
 }
 
+// Time a toast stays once the user is back after it expired unseen.
+const RETURN_GRACE_MS = 1800;
+
+function isAway(): boolean {
+  return document.visibilityState === "hidden" || !document.hasFocus();
+}
+
+// A toast must not expire while nobody is looking at it: if the timer fires
+// with the tab/window unfocused, hold it and give it a short grace once the
+// user returns.
+function armDismiss(toast: HTMLElement, duration: number): void {
+  const t = setTimeout(() => {
+    if (!toast.isConnected) return;
+    if (!isAway()) {
+      dismiss(toast, 0);
+      return;
+    }
+    const resume = () => {
+      if (isAway()) return;
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
+      if (toast.isConnected) armDismiss(toast, RETURN_GRACE_MS);
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
+  }, duration);
+  dismissTimers.set(toast, t);
+}
+
 // Remove every transient toast (used by the singleton action/progress toasts
 // that must not coexist with a stack, and by removeCurrentToast()).
 function removeAllToasts(): void {
@@ -188,12 +217,7 @@ function renewToast(
   const prev = dismissTimers.get(toast);
   if (prev) clearTimeout(prev);
   dismissTimers.delete(toast);
-  if (duration > 0) {
-    const t = setTimeout(() => {
-      if (toast.isConnected) dismiss(toast, 0);
-    }, duration);
-    dismissTimers.set(toast, t);
-  }
+  if (duration > 0) armDismiss(toast, duration);
 
   // Re-trigger the glow pulse (remove class → reflow → re-add so repeated
   // renewals each flash the ring).
@@ -246,12 +270,7 @@ export function showToast(msg: string, opts?: ToastOptions) {
   }
   stack.appendChild(toast);
 
-  if (duration > 0) {
-    const t = setTimeout(() => {
-      if (toast.isConnected) dismiss(toast, 0);
-    }, duration);
-    dismissTimers.set(toast, t);
-  }
+  if (duration > 0) armDismiss(toast, duration);
 }
 
 export interface ProgressToastHandle {

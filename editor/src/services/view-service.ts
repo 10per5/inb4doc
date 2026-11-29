@@ -23,6 +23,7 @@ import { isMobileDock } from "@/utils/mobile";
 import { LayoutService } from "@/services/layout-service";
 import type { EditorController } from "@/controllers/editor-controller";
 import * as focusHandler from "@/services/focus-handler-service";
+import { editorHub } from "@/stores/pane-hub";
 
 export type ViewType =
   | "editor"
@@ -42,19 +43,50 @@ type ViewHandlers = {
   focus?: () => void;
 };
 
+/**
+ * What one editor pane is showing. Every pane has its own current view (the
+ * document, or one of the in-pane states: no file, empty folder, disk usage) and
+ * its own handlers, because the elements they toggle live inside that pane.
+ */
+interface PaneViewState {
+  editor: EditorController;
+  current: ViewType;
+  views: Map<ViewType, ViewHandlers>;
+  noFileLastPath: string;
+  dirIndexEmptyPath: string;
+}
+
 export class ViewService {
-  private current: ViewType = "editor";
-  private views = new Map<ViewType, ViewHandlers>();
-  private editor: EditorController;
+  private states = new Map<string, PaneViewState>();
+  // While a pane is being set up its closures must bind to that pane, not to
+  // whichever one happens to be focused.
+  private setupTarget: PaneViewState | null = null;
+  private fallback: PaneViewState;
   private sessionStarted: number;
   private unsubs: (() => void)[] = [];
-  private noFileLastPath: string = "";
-  private dirIndexEmptyPath: string = "";
+
+  /** The state of the pane that is focused (the one navigation targets). */
+  private get st(): PaneViewState {
+    return (
+      this.setupTarget ??
+      this.states.get(editorHub.focusedPane()) ??
+      this.fallback
+    );
+  }
+  private get current(): ViewType { return this.st.current; }
+  private set current(v: ViewType) { this.st.current = v; }
+  private get views(): Map<ViewType, ViewHandlers> { return this.st.views; }
+  private get editor(): EditorController { return this.st.editor; }
+  private get noFileLastPath(): string { return this.st.noFileLastPath; }
+  private set noFileLastPath(v: string) { this.st.noFileLastPath = v; }
+  private get dirIndexEmptyPath(): string { return this.st.dirIndexEmptyPath; }
+  private set dirIndexEmptyPath(v: string) { this.st.dirIndexEmptyPath = v; }
 
   constructor(editor: EditorController, sessionStarted: number = 0) {
-    this.editor = editor;
+    this.fallback = this.newState(editor);
     this.sessionStarted = sessionStarted;
     this.unsubs.push(
+      appEvents.on(AppEvent.PanesChanged, () => this.syncPanes()),
       appEvents.on(AppEvent.DirIndexEmpty, ({ path }) => {
         this.dirIndexEmptyPath = path;
         this.switchTo("dir-index-empty");
@@ -113,20 +145,52 @@ export class ViewService {
     return (type, handlers) => this.views.set(type, handlers);
   }
 
-  initialize(): void {
-    registerEditorView(this.register, {
-      sourceMode: () => this.editor.isSourceMode(),
-      inb4docEl: this.editor.inb4docTarget,
-      sourceEl: this.editor.sourceTarget,
-      editorArea: this.editor.element as HTMLElement,
-    });
+  private newState(editor: EditorController): PaneViewState {
+    return {
+      editor,
+      current: "editor",
+      views: new Map(),
+      noFileLastPath: "",
+      dirIndexEmptyPath: "",
+    };
+  }
 
-    this.setupDiskUsageView();
-    this.setupNoFileView();
-    this.setupDirIndexEmptyView();
-    if (isMobileDock()) {
-      this.setupMobileViews();
+  /** Build one pane's in-pane views, binding every closure to that pane. */
+  private initPane(editor: EditorController, primary: boolean): void {
+    const state = primary ? this.fallback : this.newState(editor);
+    state.editor = editor;
+    this.states.set(editor.getPaneId(), state);
+    this.setupTarget = state;
+    try {
+      registerEditorView(this.register, {
+        sourceMode: () => editor.isSourceMode(),
+        inb4docEl: editor.inb4docTarget,
+        sourceEl: editor.sourceTarget,
+        editorArea: editor.element as HTMLElement,
+      });
+      this.setupDiskUsageView();
+      this.setupNoFileView();
+      this.setupDirIndexEmptyView();
+      // Fullview screens are a phone feature; split view never coexists with it.
+      if (primary && isMobileDock()) this.setupMobileViews();
+    } finally {
+      this.setupTarget = null;
     }
+  }
+
+  /** Pane B appeared or went away: give it views, or drop its state. */
+  private syncPanes(): void {
+    for (const pane of editorHub.all()) {
+      if (!this.states.has(pane.getPaneId())) this.initPane(pane, false);
+    }
+    for (const id of [...this.states.keys()]) {
+      if (id !== "a" && !editorHub.get(id as "a" | "b")) this.states.delete(id);
+    }
+  }
+
+  initialize(): void {
+    const primary = editorHub.get("a") ?? this.fallback.editor;
+    this.initPane(primary, true);
 
     focusHandler.setDefaultFocus(() => this.focusCurrent());
   }

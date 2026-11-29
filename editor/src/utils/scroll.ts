@@ -12,6 +12,12 @@ let mainScroller: HTMLElement | null = null
 
 /** The app's main document scroller, or null before the shell has rendered. */
 export function scrollContainer(): HTMLElement | null {
+  // Split view: every pane scrolls on its own, so "the scroller" is the
+  // focused pane (the page scroller no longer moves).
+  if (document.body.classList.contains("layout-split")) {
+    const pane = document.querySelector<HTMLElement>(".editor-pane.is-focused")
+    if (pane) return pane
+  }
   if (mainScroller?.isConnected) return mainScroller
   mainScroller = document.querySelector<HTMLElement>(".book-layout")
   return mainScroller

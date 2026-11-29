@@ -1,5 +1,6 @@
-<div id="editor-area" data-controller="editor" data-shell-target="editorArea">
+<div id="editor-area" class="editor-pane is-focused" data-controller="editor" data-pane="a" data-shell-target="editorArea">
+  <div class="doc-tabs doc-tabs--pane" role="tablist" aria-label="Open documents" data-controller="tabs" data-tabs-pane="a" data-tabs-mode="pane" hidden></div>
   <img class="il-load-logo" data-editor-target="loadLogo" src="<%= it.ASSET_BASE %>inb4doc-256.png" alt="inb4doc" width="256" height="256" />
   <%~ include('skeleton-editor', it) %>
-  <div id="inb4doc-editor" data-editor-target="inb4doc"></div>
+  <div id="inb4doc-editor" class="pane-editor" data-editor-target="inb4doc"></div>
 </div>

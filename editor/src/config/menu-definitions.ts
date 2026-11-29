@@ -1,3 +1,4 @@
+import { editorHub } from "@/stores/pane-hub";
 import { createRegistry } from "@/components/ui/menu";
 import type { MenuItem } from "@/components/ui/menu";
 import { MenuType } from "@/components/ui/menu";
@@ -485,6 +486,20 @@ menuRegistry.register("view", (): MenuItem[] => {
         },
       ],
     },
+    // Two documents side by side, each pane with its own tab strip. Needs room
+    // for two columns, so it is a tablet/desktop affordance.
+    ...(isMobileDock()
+      ? []
+      : [
+          {
+            type: MenuType.Check,
+            id: "split-view",
+            label: "Split view",
+            checked: editorHub.isSplit(),
+            active: editorHub.isSplit(),
+            onClick: () => appEvents.emit(AppEvent.SplitToggleRequested),
+          } satisfies MenuItem,
+        ]),
     // Panels and screens are both "what the window shows", so the image
     // manager belongs here rather than in File — it opens a browser/manager
     // view over the content, not a document operation.

@@ -1,3 +1,4 @@
+import { editorHub } from "@/stores/pane-hub"
 import { Controller } from "@hotwired/stimulus"
 import { appEvents, AppEvent } from "@/stores/app-events"
 import { ToolbarCommand } from "@/config/enums"
@@ -300,11 +301,7 @@ export default class EditToolbarController extends Controller {
   // shells before the lazy editor chunk registers. Route every access through
   // this so positionPopover() never throws on that window.
   private editor(): EditorController | null {
-    if (!this.hasEditorOutlet) return null
-    return this.application.getControllerForElementAndIdentifier(
-      this.editorOutletElement,
-      "editor",
-    ) as EditorController | null
+    return editorHub.focused() ?? null
   }
 
   private renderToolbarOps(context: ActiveBlockContext): void {

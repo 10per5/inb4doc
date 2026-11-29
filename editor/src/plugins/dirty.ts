@@ -6,6 +6,8 @@ export interface DirtyPluginConfig {
   getLastSetContent: (path: string) => string | undefined
   setLastSetContent: (path: string, content: string) => void
   getCurrentPath: () => string
+  /** Which editor pane this plugin belongs to (peers sync on same path). */
+  paneId?: string
 }
 
 /**
@@ -45,7 +47,7 @@ export function createDirtyPlugin(config: DirtyPluginConfig) {
 
           if (md === prevLastSet) return
           config.setLastSetContent(path, md)
-          appEvents.emit(AppEvent.EditorChanged, { path, md, baseCanonical: prevLastSet })
+          appEvents.emit(AppEvent.EditorChanged, { path, md, baseCanonical: prevLastSet, pane: config.paneId })
         },
       }
     },

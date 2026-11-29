@@ -5,6 +5,8 @@ import { appEvents, AppEvent } from "@/stores/app-events"
 import { updateBase, isDev, bootedAppHash, bootedIndexHash } from "@/config"
 import { hasFunc, AppFunc } from "$/build/build-mode"
 import { logger } from "@/utils/logger"
+import { prefsStore } from "@/stores/preferences-store"
+import { showNotification } from "@/components/notification/notification"
 
 // Part C.1 fetch updater transport (GuiDesktop thin shell). Where the Service
 // Worker owns updates over http(s), the desktop/mobile WebViews (app://, file://)
@@ -64,6 +66,15 @@ interface UpdaterDiffResult {
 }
 
 let reloadQueued = false
+
+// Set by startUpdater: apply the update that was held back while automatic
+// updates are off, or run a fresh check when nothing is waiting. Returns false
+// when the fetch updater is not running at all (web builds, dev).
+let requestUpdate: () => boolean = () => false
+
+export function applyHeldUpdate(): boolean {
+  return requestUpdate()
+}
 
 function forceReload(reason: string): boolean {
   if (reloadQueued) return false
@@ -232,9 +243,14 @@ function createDesktopStorage(): UpdaterStorage | null {
 // full editor in the data dir regardless.
 export async function applyRemoteUpdate(
   manifest: RemoteManifest,
-  deps: { storage: UpdaterStorage; registry: ModuleRegistry }
-): Promise<"reload" | "hot" | "none"> {
-  const { storage, registry } = deps
+  deps: {
+    storage: UpdaterStorage
+    registry: ModuleRegistry
+    /** false = hold back everything after the first download ("deferred"). */
+    autoApply?: boolean
+  }
+): Promise<"reload" | "hot" | "none" | "deferred"> {
+  const { storage, registry, autoApply = true } = deps
   const { chunks = [], important = [], buildVersion } = manifest
 
   // The fetch transport always adopts the remote entry. A thin shell ships a
@@ -265,6 +281,9 @@ export async function applyRemoteUpdate(
   // still drive the loader. `important[0]` is the site root ("/" → index.html).
   const indexUrl = remoteUrl(manifest.important[0] ?? "/")
   const firstRun = !hasFunc(AppFunc.FullBundle) && !precached.has(indexUrl)
+  // Opt-in: after the first download nothing is pulled until the user asks
+  // (Preferences ▸ General ▸ Update) or turns automatic updates on.
+  if (!firstRun && !autoApply) return "deferred"
   if (!firstRun && urls.some((u) => !precached.has(u))) {
     appEvents.emit(AppEvent.UpdateAvailable)
   }
@@ -357,18 +376,57 @@ export function startUpdater(registry: ModuleRegistry): void {
   let queued: RemoteManifest | null = null
   let appliedBuildVersion: number | null = null
 
-  const runApply = (data: RemoteManifest): void => {
-    if (isStaleVersion(data.buildVersion, appliedBuildVersion)) return
+  // The newest manifest held back because automatic updates are off, and
+  // whether this session has already been told about it (once per session).
+  let deferred: RemoteManifest | null = null
+  let notified = false
+
+  const autoApply = (): boolean =>
+    !hasFunc(AppFunc.MobileBridge) || prefsStore.mobileAutoUpdate
+
+  const announceDeferred = (): void => {
+    if (notified) return
+    notified = true
+    showNotification(
+      "Open Preferences \u25B8 General and press Update to install it.",
+      { type: "info", title: "Update available", id: "app-update", duration: 9000 },
+    )
+  }
+
+  const runApply = (data: RemoteManifest, manual = false): void => {
+    if (!manual && isStaleVersion(data.buildVersion, appliedBuildVersion)) return
     if (applying) {
       if (!queued || data.buildVersion > queued.buildVersion) queued = data
       return
     }
     applying = true
-    applyRemoteUpdate(data, { storage, registry })
+    let held = false
+    applyRemoteUpdate(data, {
+      storage,
+      registry,
+      autoApply: manual || autoApply(),
+    })
+      .then((result) => {
+        if (result !== "deferred") {
+          deferred = null
+          if (manual && result === "none") {
+            showNotification("You are on the latest version.", {
+              type: "success",
+              id: "app-update",
+            })
+          }
+          return
+        }
+        held = true
+        deferred = data
+        announceDeferred()
+      })
       .catch((err) => console.error("[updater] apply failed:", err))
       .finally(() => {
         applying = false
-        if (typeof data.buildVersion === "number") {
+        // A held-back manifest stays "not applied" so a manual Update (or a
+        // later opt-in) can still take it.
+        if (!held && typeof data.buildVersion === "number") {
           appliedBuildVersion = data.buildVersion
         }
         const next = queued
@@ -378,7 +436,7 @@ export function startUpdater(registry: ModuleRegistry): void {
   }
 
   let inFlight = false
-  const check = async (): Promise<void> => {
+  const check = async (manual = false): Promise<void> => {
     if (applying || inFlight) return
     inFlight = true
     try {
@@ -390,7 +448,7 @@ export function startUpdater(registry: ModuleRegistry): void {
       }
       const manifest = (await res.json()) as RemoteManifest
       if (!manifest || typeof manifest.buildVersion !== "number") return
-      runApply(manifest)
+      runApply(manifest, manual)
     } catch (err) {
       console.warn("[updater] manifest check failed:", err)
     } finally {
@@ -398,10 +456,16 @@ export function startUpdater(registry: ModuleRegistry): void {
     }
   }
 
+  requestUpdate = (): boolean => {
+    if (deferred) runApply(deferred, true)
+    else void check(true)
+    return true
+  }
+
   // Check immediately (a populated-but-behind data dir should catch up fast),
   // then on the interval and when the window becomes visible again.
   check()
-  setInterval(check, UPDATE_INTERVAL)
+  setInterval(() => void check(), UPDATE_INTERVAL)
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") check()
   })

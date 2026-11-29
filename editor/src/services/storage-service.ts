@@ -28,6 +28,10 @@ export interface WikiPrefs {
   spellcheck: boolean
   /** Opt-in dictionaries (BCP-47 tags) handed to the browser; first is primary. */
   spellcheckLanguages: string[]
+  /** Tab strip of open documents (large viewports only). */
+  showTabs: boolean
+  /** Thin-shell mobile app: download updates automatically (opt-in). */
+  mobileAutoUpdate: boolean
   /** Mobile edit toolbar: follow the caret instead of staying pinned bottom. */
   followCaretToolbar: boolean
   /** User-authored stylesheet injected verbatim into the document head. */

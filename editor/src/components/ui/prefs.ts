@@ -3,6 +3,7 @@ import { prefsStore } from "@/stores/preferences-store"
 import { appEvents, AppEvent } from "@/stores/app-events"
 import { applyCustomCss } from "@/services/custom-css-service"
 import { applyTheme } from "@/utils/theme"
+import { showNotification } from "@/components/notification/notification"
 
 /**
  * Shared preferences handlers — used by the desktop tabbed dialog and the
@@ -78,6 +79,23 @@ export function onPrefsMarkdownCompatChanged(mode: MarkdownCompat): void {
 export function onPrefsCompatGithubAlertsChanged(on: boolean): void {
   prefsStore.setCompatGithubAlerts(on)
   appEvents.emit(AppEvent.MarkdownCompatChanged)
+}
+
+export function onPrefsShowTabsChanged(on: boolean): void {
+  prefsStore.setShowTabs(on)
+  appEvents.emit(AppEvent.TabsChanged)
+}
+
+export function onPrefsMobileAutoUpdateChanged(on: boolean): void {
+  prefsStore.setMobileAutoUpdate(on)
+  // Turning it on takes whatever was being held back.
+  if (on) void import("@/services/updater-service").then((m) => m.applyHeldUpdate())
+}
+
+export function onPrefsUpdateNow(): void {
+  void import("@/services/updater-service").then((m) => {
+    if (!m.applyHeldUpdate()) showNotification("Updates are not available here.", { type: "info", id: "app-update" })
+  })
 }
 
 export function onPrefsCompatRawHtmlChanged(on: boolean): void {

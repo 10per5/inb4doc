@@ -16,6 +16,8 @@ const DEFAULTS: WikiPrefs = {
   spellcheck: false,
   spellcheckLanguages: ["en"],
   followCaretToolbar: true,
+  mobileAutoUpdate: false,
+  showTabs: true,
   customCss: "",
   markdownCompat: "modern",
   compatGithubAlerts: true,
@@ -68,6 +70,8 @@ class PreferencesStore {
       spellcheck: this.spellcheck,
       spellcheckLanguages: this.spellcheckLanguages,
       followCaretToolbar: this.followCaretToolbar,
+      mobileAutoUpdate: this.mobileAutoUpdate,
+      showTabs: this.showTabs,
       customCss: this.customCss,
       markdownCompat: this.markdownCompat,
       compatGithubAlerts: this.compatGithubAlerts,
@@ -101,6 +105,12 @@ class PreferencesStore {
   }
   get followCaretToolbar(): boolean {
     return this.get("followCaretToolbar");
+  }
+  get showTabs(): boolean {
+    return this.get("showTabs");
+  }
+  get mobileAutoUpdate(): boolean {
+    return this.get("mobileAutoUpdate");
   }
   get customCss(): string {
     return this.get("customCss");
@@ -147,6 +157,12 @@ class PreferencesStore {
   }
   setFollowCaretToolbar(v: boolean): void {
     this.persist("followCaretToolbar", v);
+  }
+  setShowTabs(v: boolean): void {
+    this.persist("showTabs", v);
+  }
+  setMobileAutoUpdate(v: boolean): void {
+    this.persist("mobileAutoUpdate", v);
   }
   setCustomCss(v: string): void {
     this.persist("customCss", v);

@@ -1,0 +1,12 @@
+<div class="prefs-pane">
+  <div class="prefs-section">
+    <div class="prefs-section-title">Open documents</div>
+    <label class="prefs-row">
+      <input type="checkbox" id="inb4doc-tabs-checkbox" <%= it.prefs.showTabs ? "checked" : "" %> data-action="change-><%= it.controller %>#showTabsChanged">
+      <span class="prefs-row-text">
+        <span class="prefs-row-label">Show tabs</span>
+        <span class="prefs-row-hint">A strip above the toolbar listing the documents you have open, once there is more than one. Tablet and desktop widths only.</span>
+      </span>
+    </label>
+  </div>
+</div>

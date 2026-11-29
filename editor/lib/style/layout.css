@@ -135,7 +135,7 @@ body {
   min-width: 0;
 }
 
-#editor-area {
+:is(#editor-area, .pane-b) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -148,7 +148,7 @@ body {
 }
 
 @media (min-width: 768px) and (max-width: 1800px) {
-  #editor-area {
+  :is(#editor-area, .pane-b) {
     max-width: 800px;
     padding: 0;
     padding-bottom: 6em;
@@ -169,7 +169,7 @@ body {
   flex-shrink: 0;
   width: 100%;
   position: sticky;
-  top: 0;
+  top: var(--tab-bar-h, 0px);
   /* Above the fullview screens (.fullview-view, z-index 60) so the open View /
      File dropdowns are never covered by a center screen like the meta panel. */
   z-index: 70;
@@ -233,7 +233,36 @@ body {
 }
 
 /* Focused mode: neither panel on → the editor spans the content column
- * (no 800px cap). Specificity beats the media-query #editor-area rule. */
-body.layout-focused #editor-area {
+ * (no 800px cap). Specificity beats the media-query :is(#editor-area, .pane-b) rule. */
+body.layout-focused :is(#editor-area, .pane-b) {
   max-width: 100%;
+}
+
+/* ── Split view (two editor panes) ──────────────────────────────────
+ * Each pane scrolls on its own; the page scroller (.book-layout) stops
+ * scrolling so the two documents never move together. */
+body.layout-split .book-layout {
+  overflow: hidden;
+}
+body.layout-split .book-content {
+  height: var(--vp);
+}
+body.layout-split .book-page {
+  flex: 1;
+  min-height: 0;
+}
+body.layout-split .book-page-main {
+  flex-direction: row;
+  gap: 0.75rem;
+  min-height: 0;
+}
+body.layout-split .editor-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  overflow-y: auto;
+  padding-bottom: 6em;
+}
+body.layout-split .editor-pane.is-focused {
+  box-shadow: inset 0 2px 0 var(--color-accent);
 }

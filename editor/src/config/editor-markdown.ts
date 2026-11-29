@@ -606,6 +606,10 @@ function fixTaskListItems(schema: Schema, node: ProseNode): ProseNode | null {
   node.content.forEach((c, _o, i) => {
     if (i > 0) kids.push(c);
   });
+  // Nested sub-lists are children of this node, which the caller does not
+  // recurse into once we return — fix their checkboxes here.
+  const nested = fixBlockChildren(schema, kids.slice(1));
+  if (nested) kids.splice(1, kids.length - 1, ...nested);
 
   return node.type.create({ kind: "task", checked }, kids);
 }
@@ -855,8 +859,15 @@ function renderFlatList(
     // by `delim` WITHOUT a marker — otherwise it re-parses as a new sibling
     // item and the document churns on every save. Nested sub-lists (also
     // `list` nodes) emit their own markers, so they never take this item's.
+    // Its first-line prefix is the indent itself: an empty prefix leaves the
+    // line "started", so the child's own marker lands at the OUTER indent and
+    // a third nesting level collapses onto the second.
     const marker =
-      i === 0 && child.type.name !== "list" ? firstDelim(0, child) : "";
+      child.type.name === "list"
+        ? delim
+        : i === 0
+          ? firstDelim(0, child)
+          : "";
     state.wrapBlock(delim, marker, node, () => state.render(child, node, i));
   });
   anyState.inTightList = prevTight;
@@ -1004,7 +1015,7 @@ export function createMarkdownSerializer(schema: Schema): MarkdownSerializer {
               // A nested list is a sub-list: indent it, but let it emit its
               // own "- [ ] " markers. Wrapping it in our prefix would double
               // the marker and collapse the nesting on reload.
-              state.wrapBlock("  ", "", node, () =>
+              state.wrapBlock("  ", "  ", node, () =>
                 state.render(child, node, i),
               );
             } else {

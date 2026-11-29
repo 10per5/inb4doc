@@ -1,3 +1,4 @@
+import { editorHub } from "@/stores/pane-hub"
 import { undo, redo } from "prosemirror-history"
 import { TextSelection, NodeSelection, Plugin, PluginKey, Selection } from "prosemirror-state"
 import { toggleMark, setBlockType, exitCode } from "prosemirror-commands"
@@ -8,6 +9,7 @@ import { appEvents, AppEvent } from "@/stores/app-events"
 import { isInsideTableCell } from "@/plugins/editor-drag-drop"
 import { pasteFileClipboard } from "@/features/file-clipboard-paste"
 import { scrollContainer } from "@/utils/scroll"
+import { toggleTaskChecked } from "@/utils/editor-mutator"
 
 // When the caret sits at the start of a list item's first textblock (e.g.
 // after Home), the stock list keymap (prosemirror-flat-list) binds Delete to
@@ -321,36 +323,10 @@ function insertBlockAbove(
 }
 
 /**
- * Ctrl+Space — mark/unmark the checklist item the caret is in.
- *
- * The checkbox is the item's own `checked` attr (each item is its own list
- * node in the flat-list model), so this flips just that one; outside a task
- * list it reports "unhandled" and the browser keeps the key.
+ * Ctrl+Space — check/uncheck the checklist items under the selection (just the
+ * caret's item when there is no range). Outside a task list it reports
+ * "unhandled" and the browser keeps the key.
  */
-function toggleTaskChecked(
-  state: any,
-  dispatch: any,
-): boolean {
-  const { $from } = state.selection
-  for (let d = $from.depth; d > 0; d--) {
-    const node = $from.node(d)
-    if (node.type.name !== "list") continue
-    if (node.attrs.kind !== "task") return false
-    if (!dispatch) return true
-    const pos = $from.before(d)
-    dispatch(
-      state.tr
-        .setNodeMarkup(pos, undefined, {
-          ...node.attrs,
-          checked: !node.attrs.checked,
-        })
-        .scrollIntoView(),
-    )
-    return true
-  }
-  return false
-}
-
 // Ctrl+X with no selection → cut the whole current block (a bullet point cuts
 // the item, a paragraph cuts the paragraph). ProseMirror has no Mod-x binding —
 // the browser only cuts a real DOM selection — so we select the block as a
@@ -369,7 +345,7 @@ export function setEditorView(view: import("prosemirror-view").EditorView) {
 
 /** The live editor view, or null before the first document is created. */
 export function getEditorView(): import("prosemirror-view").EditorView | null {
-  return _editorView
+  return editorHub.focused()?.getEditor()?.view ?? _editorView
 }
 
 /**
@@ -386,7 +362,7 @@ function cutCodeBlockLine(
   dispatch: any,
 ): boolean {
   const { $from, empty } = state.selection
-  if (!empty || !dispatch || !_editorView) return false
+  if (!empty || !dispatch || !getEditorView()) return false
 
   let depth = -1
   for (let d = $from.depth; d > 0; d--) {
@@ -415,7 +391,7 @@ function cutCodeBlockLine(
   else if (lineFrom > blockStart) delFrom = lineFrom - 1
 
   const { dom, text: plain } = (
-    _editorView as unknown as {
+    getEditorView() as unknown as {
       serializeForClipboard(slice: unknown): { dom: HTMLElement; text: string }
     }
   ).serializeForClipboard(state.doc.slice(lineFrom, lineTo))
@@ -451,7 +427,7 @@ function cutBlock(
   if (isInsideCodeBlock($from)) return cutCodeBlockLine(state, dispatch)
 
   const pos = findBlockStart($from)
-  if (pos === null || !dispatch || !_editorView) return false
+  if (pos === null || !dispatch || !getEditorView()) return false
 
   const node = state.doc.nodeAt(pos)
   if (!node) return false
@@ -468,7 +444,7 @@ function cutBlock(
     const end = pos + node.nodeSize
     const slice = state.doc.slice(pos, end)
     const { dom, text } = (
-      _editorView as unknown as {
+      getEditorView() as unknown as {
         serializeForClipboard(slice: unknown): { dom: HTMLElement; text: string }
       }
     ).serializeForClipboard(slice)
@@ -496,8 +472,8 @@ function cutBlock(
   const tr = state.tr.setSelection(NodeSelection.create(state.doc, pos))
   dispatch(tr)
 
-  _editorView.focus()
-  const dom = _editorView.nodeDOM(pos)
+  getEditorView()!.focus()
+  const dom = getEditorView()!.nodeDOM(pos)
   if (dom) {
     const range = document.createRange()
     range.selectNodeContents(dom)
@@ -521,7 +497,7 @@ function copyBlock(
   _dispatch: any,
 ): boolean {
   const { $from, empty } = state.selection
-  if (!empty || !_editorView) return false
+  if (!empty || !getEditorView()) return false
   const pos = findBlockStart($from)
   if (pos === null) return false
   const node = state.doc.nodeAt(pos)
@@ -530,7 +506,7 @@ function copyBlock(
   const end = pos + node.nodeSize
   const slice = state.doc.slice(pos, end)
   const { dom, text } = (
-    _editorView as unknown as {
+    getEditorView() as unknown as {
       serializeForClipboard(slice: unknown): { dom: HTMLElement; text: string }
     }
   ).serializeForClipboard(slice)
@@ -1067,7 +1043,8 @@ export const editorKeymap: Record<string, KeyHandler> = {
       enterCodeBlockVertically(state, dispatch, view, -1),
     "Mod-ArrowUp": (state, dispatch) => moveBlock(state, dispatch, -1),
     "Mod-ArrowDown": (state, dispatch) => moveBlock(state, dispatch, 1),
-    "Ctrl-Space": (state, dispatch) => toggleTaskChecked(state, dispatch),
+    "Ctrl-Space": (_state, _dispatch, view) =>
+      !!view && toggleTaskChecked(view),
     "ArrowLeft": (state, dispatch) => enterInlineCodeFromLeft(state, dispatch),
     "ArrowRight": (state, dispatch) => exitInlineCode(state, dispatch),
     "Home": (state, dispatch, view) => homeStaged(state, dispatch, view),

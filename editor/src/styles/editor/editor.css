@@ -4,7 +4,7 @@
  * Includes source editor and responsive adjustments
  */
 
-#inb4doc-editor .ProseMirror {
+:is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
   font-size: var(--font-size-base);
   caret-color: var(--color-caret);
 }
@@ -68,36 +68,36 @@
 }
 
 @media (max-width: 767px) {
-  #inb4doc-editor .ProseMirror {
+  :is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
     font-size: var(--font-size-base);
   }
 }
 
 /* ── Pending Delete Tint ──────────────────────────────────────────── */
 
-#editor-area.pending-delete-tint {
+:is(#editor-area, .pane-b).pending-delete-tint {
   background-color: rgba(220, 53, 69, 0.06);
 }
 
-#editor-area.pending-delete-tint #inb4doc-editor .ProseMirror {
+:is(#editor-area, .pane-b).pending-delete-tint :is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
   background-color: transparent;
 }
 
-#editor-area.pending-delete-tint #source-editor textarea {
+:is(#editor-area, .pane-b).pending-delete-tint #source-editor textarea {
   background-color: transparent;
 }
 
 /* ── Pending Create Tint ──────────────────────────────────────────── */
 
-#editor-area.pending-create-tint {
+:is(#editor-area, .pane-b).pending-create-tint {
   background-color: rgba(13, 110, 253, 0.06);
 }
 
-#editor-area.pending-create-tint #inb4doc-editor .ProseMirror {
+:is(#editor-area, .pane-b).pending-create-tint :is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
   background-color: transparent;
 }
 
-#editor-area.pending-create-tint #source-editor textarea {
+:is(#editor-area, .pane-b).pending-create-tint #source-editor textarea {
   background-color: transparent;
 }
 
@@ -450,6 +450,6 @@
   fill: currentColor;
 }
 
-#editor-area {
+:is(#editor-area, .pane-b) {
   position: relative;
 }

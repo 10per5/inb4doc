@@ -31,6 +31,7 @@ import { createMathExtension, mathBlockPreviewView } from "@/plugins/math";
 import { codeBlockHighlight, initCodeHighlight } from "@/plugins/code-highlight";
 import { createLinkAutolinkExtensions } from "@/plugins/link-autolink";
 import { defineTableCommands, defineTableDropIndicator } from "@prosekit/extensions/table";
+import { createCodeBlockSelectPlugin } from "@/plugins/code-block-select";
 import { codeBlockUI } from "@/plugins/code-block-ui";
 import { setupTableHandleUI } from "@/plugins/table-handle-ui";
 import { setupBlockHandleUI } from "@/plugins/block-handle-ui";
@@ -59,6 +60,7 @@ import { isMobileDock } from "@/utils/mobile";
 export interface EditorHost {
   currentPathDir(): string;
   currentPath: string;
+  paneId?: string;
   stateCache: {
     getLastSet(path: string): string | undefined;
     setLastSet(path: string, content: string): void;
@@ -125,6 +127,7 @@ export async function createEditor(
     // (which leaves the caret INSIDE the code span). It must run first so the
     // closing backtick exits the inline code and lands the caret outside.
     definePlugin([createInlineCodeInputPlugin()]),
+    definePlugin([createCodeBlockSelectPlugin()]),
     createSchemaExtension(),
     createKeymap(),
     codeBlockHighlight,
@@ -139,6 +142,7 @@ export async function createEditor(
         getLastSetContent: (path) => host.stateCache.getLastSet(path),
         setLastSetContent: (path, c) => host.stateCache.setLastSet(path, c),
         getCurrentPath: () => host.currentPath,
+        paneId: host.paneId,
       }),
       createAutoTitlePlaceholderPlugin(() => host.currentPath),
       createMentionPlugin((_mv: MentionView | null) => {

@@ -1,3 +1,4 @@
+import { editorHub } from "@/stores/pane-hub"
 import { Controller } from "@hotwired/stimulus"
 import { appEvents, AppEvent } from "@/stores/app-events"
 import * as icons from "@/eta/icons"
@@ -28,11 +29,7 @@ export default class extends Controller {
   // so connect()/renderOutline never throw on that window; the outlet callback
   // re-renders the outline once the editor actually connects.
   private editor(): EditorController | null {
-    if (!this.hasEditorOutlet) return null
-    return this.application.getControllerForElementAndIdentifier(
-      this.editorOutletElement,
-      "editor"
-    ) as EditorController | null
+    return editorHub.focused() ?? null
   }
 
   private ui: MetaPanelUI | null = null

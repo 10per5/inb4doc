@@ -45,6 +45,33 @@ let container: HTMLElement | null = null;
 // how many times the card was renewed.
 const renewalAnims = new WeakMap<HTMLElement, Animation>();
 
+// Dismiss animations currently counting down. A card whose tab/window is not
+// in front must not expire unseen, so these are paused while unfocused and
+// resumed (with their remaining time) when the user is back.
+const liveAnims = new Set<Animation>();
+let focusTracked = false;
+
+function isUnfocused(): boolean {
+  return document.visibilityState === "hidden" || !document.hasFocus();
+}
+
+function syncDismissClock(): void {
+  const away = isUnfocused();
+  for (const anim of liveAnims) {
+    if (away) anim.pause();
+    else anim.play();
+  }
+}
+
+// Module-level (not a controller) because cards outlive any one view.
+function trackFocus(): void {
+  if (focusTracked) return;
+  focusTracked = true;
+  document.addEventListener("visibilitychange", syncDismissClock);
+  window.addEventListener("focus", syncDismissClock);
+  window.addEventListener("blur", syncDismissClock);
+}
+
 function getContainer(): HTMLElement {
   if (!container) {
     container = document.getElementById("prdc-notifications") as HTMLElement;
@@ -63,6 +90,7 @@ function scheduleDismiss(el: HTMLElement, duration: number): void {
   const prev = renewalAnims.get(el);
   if (prev) {
     prev.cancel();
+    liveAnims.delete(prev);
     renewalAnims.delete(el);
   }
   if (duration <= 0) return;
@@ -81,13 +109,25 @@ function scheduleDismiss(el: HTMLElement, duration: number): void {
   anim.onfinish = () => {
     if (el.isConnected) el.remove();
     renewalAnims.delete(el);
+    liveAnims.delete(anim);
   };
   renewalAnims.set(el, anim);
+  liveAnims.add(anim);
+  trackFocus();
+  if (isUnfocused()) anim.pause();
 }
 
 // Slide a card out (offsetX = travel direction in px) then remove it.
+function cancelDismiss(el: HTMLElement): void {
+  const anim = renewalAnims.get(el);
+  if (!anim) return;
+  anim.cancel();
+  liveAnims.delete(anim);
+  renewalAnims.delete(el);
+}
+
 function dismissCard(el: HTMLElement, offsetX: number): void {
-  renewalAnims.get(el)?.cancel();
+  cancelDismiss(el);
   const out = el.animate(
     [{ transform: `translateX(${offsetX}px)`, opacity: 0 }],
     { duration: 180, easing: "ease-in", fill: "forwards" },
@@ -233,8 +273,7 @@ export function showNotification(msg: string, opts?: NotificationOptions): void 
   closeEl.innerHTML = xmark;
   closeEl.addEventListener("click", (e) => {
     e.stopPropagation();
-    renewalAnims.get(el)?.cancel();
-    renewalAnims.delete(el);
+    cancelDismiss(el);
     el.remove();
   });
   el.appendChild(closeEl);

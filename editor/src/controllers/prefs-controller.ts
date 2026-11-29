@@ -15,6 +15,9 @@ import {
   onPrefsMarkdownCompatChanged,
   onPrefsCompatGithubAlertsChanged,
   onPrefsCompatRawHtmlChanged,
+  onPrefsMobileAutoUpdateChanged,
+  onPrefsShowTabsChanged,
+  onPrefsUpdateNow,
   onPrefsPinnedProjectsChanged,
 } from "@/components/ui/prefs"
 import { buildPrefsPanes } from "@/components/ui/prefs-panes"
@@ -433,6 +436,18 @@ export default class PrefsController extends BaseDialogController {
 
   compatGithubAlertsChanged(e: Event): void {
     onPrefsCompatGithubAlertsChanged((e.target as HTMLInputElement).checked)
+  }
+
+  showTabsChanged(e: Event): void {
+    onPrefsShowTabsChanged((e.target as HTMLInputElement).checked)
+  }
+
+  mobileAutoUpdateChanged(e: Event): void {
+    onPrefsMobileAutoUpdateChanged((e.target as HTMLInputElement).checked)
+  }
+
+  updateNow(): void {
+    onPrefsUpdateNow()
   }
 
   compatRawHtmlChanged(e: Event): void {

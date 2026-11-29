@@ -213,6 +213,12 @@ class SlashView {
   #programmaticPos: number | null = null;
   #programmaticActive = false;
   #visible = false;
+  // Start position of the textblock the menu was opened in. The menu belongs
+  // to that one line: it is opened by typing "/" into an EMPTY line and closes
+  // as soon as the line stops being a command (no matches, caret elsewhere,
+  // focus lost). A line that merely starts with "/" never opens it.
+  #slashBlock: number | null = null;
+  #handleBlur: () => void;
   #handleKeydown: (e: KeyboardEvent) => void;
   #editImageHandler: ((e: Event) => void);
   #editVideoHandler: ((e: Event) => void);
@@ -291,6 +297,10 @@ class SlashView {
       this.openVideoEditor(pos, attrs);
     }) as EventListener;
 
+    this.#handleBlur = () => {
+      if (!this.#programmaticActive) this.hide();
+    };
+    view.dom.addEventListener("focusout", this.#handleBlur);
     view.dom.addEventListener("inb4doc:edit-image", this.#editImageHandler);
     view.dom.addEventListener("inb4doc:edit-video", this.#editVideoHandler);
     document.addEventListener("keydown", this.#handleKeydown, true);
@@ -307,11 +317,12 @@ class SlashView {
       this.#updateProgrammaticPosition();
       return;
     }
-    this.#detectAndShow(view);
+    this.#detectAndShow(view, prevState);
   }
 
   destroy() {
     document.removeEventListener("keydown", this.#handleKeydown, true);
+    this.view.dom.removeEventListener("focusout", this.#handleBlur);
     this.view.dom.removeEventListener("inb4doc:edit-image", this.#editImageHandler);
     this.view.dom.removeEventListener("inb4doc:edit-video", this.#editVideoHandler);
     this.hide();
@@ -327,6 +338,7 @@ class SlashView {
 
   hide() {
     this.#visible = false;
+    this.#slashBlock = null;
     this.#programmaticActive = false;
     this.#programmaticPos = null;
     this.content.dataset.show = "false";
@@ -357,7 +369,7 @@ class SlashView {
     this.#positionMenu();
   }
 
-  #detectAndShow(view: EditorView) {
+  #detectAndShow(view: EditorView, prevState?: EditorState) {
     const { selection } = view.state;
     const $from = selection.$from;
     if ($from.parent.type.name !== "paragraph" && $from.parent.type.name !== "heading") {
@@ -365,13 +377,37 @@ class SlashView {
       return;
     }
     const text = $from.parent.textBetween(0, $from.parentOffset, undefined, "\uFFFC");
-    if (!text.startsWith("/")) {
+    const blockStart = $from.start();
+
+    if (this.#slashBlock === null) {
+      // Open only when "/" was just typed into a line that was empty before.
+      const prev = prevState?.selection.$from;
+      const typedIntoEmptyLine =
+        text === "/" &&
+        !!prevState &&
+        prevState.doc !== view.state.doc &&
+        !!prev &&
+        prev.parent.content.size === 0 &&
+        prev.start() === blockStart;
+      if (!typedIntoEmptyLine || !view.hasFocus()) return;
+      this.#slashBlock = blockStart;
+    } else if (
+      blockStart !== this.#slashBlock ||
+      !text.startsWith("/") ||
+      !view.hasFocus()
+    ) {
       this.hide();
       return;
     }
+
+    if (text.slice(1) !== this.filterText) this.activeIndex = 0;
     this.filterText = text.slice(1);
-    this.renderItems();
+    if (this.renderItems() === 0) {
+      this.hide();
+      return;
+    }
     if (!this.#visible) this.show();
+    else this.highlight(this.content.querySelectorAll<HTMLElement>("[data-cmd]"));
     this.#positionMenu();
   }
 
@@ -386,7 +422,7 @@ class SlashView {
     }
   }
 
-  private renderItems() {
+  private renderItems(): number {
     const filter = this.filterText.toLowerCase();
     const filtered = filter
       ? SLASH_ITEMS.filter((it) => it.label.toLowerCase().includes(filter))
@@ -400,6 +436,7 @@ class SlashView {
           </div>`,
       )
       .join("");
+    return filtered.length;
   }
 
   private execute(item: HTMLElement) {

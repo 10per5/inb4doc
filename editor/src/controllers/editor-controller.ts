@@ -38,7 +38,8 @@ import {
 import { centerSpan, scrollContainer } from "@/utils/scroll";
 import { clearFlash, flashRange } from "@/plugins/search-highlight";
 import type { MentionView } from "@/features/mention";
-import { initSpellcheck, applySpellcheck } from "@/plugins/spellcheck";
+import { applySpellcheck } from "@/plugins/spellcheck";
+import { editorHub, type PaneId } from "@/stores/pane-hub";
 
 export interface OutlineItem {
   level: number;
@@ -71,6 +72,7 @@ export class EditorController extends Controller {
   private lastSetContent = new Map<string, string>();
   private mentionView: MentionView | null = null;
   private currentPath: string = "";
+  private paneId: PaneId = "a";
   private sourceMode: boolean = false;
   private sourceEntryContent: string = "";
   private unsubs: (() => void)[] = [];
@@ -82,6 +84,13 @@ export class EditorController extends Controller {
   }
   getMentionView(): MentionView | null {
     return this.mentionView;
+  }
+  getPaneId(): PaneId {
+    return this.paneId;
+  }
+  /** Path of the document shown in this pane. */
+  getCurrentPath(): string {
+    return this.currentPath;
   }
   isSourceMode(): boolean {
     return this.sourceMode;
@@ -119,13 +128,13 @@ export class EditorController extends Controller {
   // ── Skeleton ──
 
   showSkeleton(): void {
-    const el = document.getElementById("editor-skeleton");
+    const el = this.element.querySelector(".editor-skeleton");
     el?.classList.remove("is-hidden");
     this.inb4docTarget.style.visibility = "hidden";
   }
 
   hideSkeleton(): void {
-    const el = document.getElementById("editor-skeleton");
+    const el = this.element.querySelector(".editor-skeleton");
     el?.classList.add("is-hidden");
     this.loadLogoTarget.classList.add("is-hidden");
     this.inb4docTarget.style.visibility = "";
@@ -144,6 +153,7 @@ export class EditorController extends Controller {
     const host: EditorHost = {
       currentPathDir: () => this.currentPathDir(),
       currentPath: this.currentPath,
+      paneId: this.paneId,
       stateCache: {
         getLastSet: (p: string) => this.lastSetContent.get(p),
         setLastSet: (p: string, c: string) => {
@@ -502,26 +512,94 @@ export class EditorController extends Controller {
   // ── Lifecycle ──
 
   connect() {
+    this.paneId = (this.element as HTMLElement).dataset.pane === "b" ? "b" : "a";
     if (!this.element.querySelector("#source-editor")) {
       this.element.insertAdjacentHTML("beforeend", renderSourceEditor({}));
     }
+    editorHub.register(this.paneId, this);
+    this.element.addEventListener("focusin", this.onFocusIn);
+    this.element.addEventListener("pointerdown", this.onFocusIn, true);
     this.unsubs.push(
-      initEditorMutationService(() => this.editor),
-      initLinkHandler(() => this.editor?.action(({ view }) => view) ?? null),
-      initSpellcheck(() => this.editor?.action(({ view }) => view) ?? null),
-      appEvents.on(
-        AppEvent.ScrollToText,
-        ({ query, matchIndex, blockText, headingPath }) => {
-          this.scrollToText(query, matchIndex, blockText, headingPath);
-        }
-      )
+      // A same-path edit made in the other pane lands here too.
+      appEvents.on(AppEvent.EditorChanged, ({ path, md, pane }) =>
+        this.onPeerChange(path, md, pane)
+      ),
+      appEvents.on(AppEvent.ScrollToText, (hit) => {
+        if (!editorHub.isFocused(this)) return;
+        this.scrollToText(hit.query, hit.matchIndex, hit.blockText, hit.headingPath);
+      })
     );
+    // App-wide command listeners are registered once (by the primary pane) and
+    // act on whichever pane is focused — one subscription per pane would run
+    // every toolbar command twice.
+    if (this.paneId === "a") {
+      this.unsubs.push(
+        initEditorMutationService(() => editorHub.focused()?.getEditor() ?? null),
+        initLinkHandler(
+          () => editorHub.focused()?.getEditor()?.action(({ view }) => view) ?? null
+        ),
+        // Spellcheck is a view attribute, so it applies to every pane.
+        appEvents.on(AppEvent.SpellcheckChanged, () =>
+          editorHub.all().forEach((p) => applySpellcheck(p.getEditor()?.view ?? null))
+        )
+      );
+    }
   }
 
   disconnect() {
+    this.element.removeEventListener("focusin", this.onFocusIn);
+    this.element.removeEventListener("pointerdown", this.onFocusIn, true);
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
+    editorHub.unregister(this.paneId, this);
     this.destroy();
+  }
+
+  private onFocusIn = (): void => {
+    editorHub.focus(this.paneId);
+  };
+
+  /**
+   * The same document can be open in both panes. The pane that was typed in
+   * owns the change; this one adopts it. The dirty plugin is primed with the
+   * adopted doc's own serialization first, so applying it is not mistaken for
+   * a local edit (which would echo back and ping-pong between the panes).
+   */
+  private peerFrame = 0;
+  private peerPending: { path: string; md: string } | null = null;
+
+  private onPeerChange(path: string, md: string, origin?: string): void {
+    if (!this.editor || origin === this.paneId || origin === undefined) return;
+    if (path !== this.currentPath || this.sourceMode) return;
+    // Typing fires this per keystroke; adopt only the newest text per frame.
+    this.peerPending = { path, md };
+    if (this.peerFrame) return;
+    this.peerFrame = requestAnimationFrame(() => {
+      this.peerFrame = 0;
+      const next = this.peerPending;
+      this.peerPending = null;
+      if (next && next.path === this.currentPath) this.adoptPeerContent(next.md);
+    });
+  }
+
+  private adoptPeerContent(md: string): void {
+    if (!this.editor || this.sourceMode) return;
+    const path = this.currentPath;
+    const view = this.editor.view;
+    if (this.serializeDoc(view) === md) return;
+    const doc = createMarkdownBridge(view.state.schema).parse(md);
+    const next = EditorState.create({
+      schema: view.state.schema,
+      doc,
+      plugins: view.state.plugins,
+    });
+    this.lastSetContent.set(path, this.serializeState(next));
+    const tr = view.state.tr
+      .replaceWith(0, view.state.doc.content.size, doc.content)
+      .setMeta("addToHistory", false);
+    const pos = Math.min(view.state.selection.from, tr.doc.content.size);
+    view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(pos))));
+    appEvents.emit(AppEvent.OutlineChanged);
   }
 
   destroy(): void {

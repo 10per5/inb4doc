@@ -1,6 +1,13 @@
+import { editorHub } from "@/stores/pane-hub"
 import { appEvents, AppEvent } from "@/stores/app-events"
 import { findDocMatches } from "@/features/search/doc-search"
 import { getEditorView } from "@/plugins/keyboard"
+
+// The source textarea of the focused pane (each pane carries its own).
+function focusedSource<T extends Element>(selector: string): T | null {
+  return (editorHub.focused()?.element ?? document).querySelector<T>(selector)
+}
+
 
 let bar: HTMLDivElement | null = null
 let input: HTMLInputElement | null = null
@@ -132,7 +139,7 @@ function updateCounter(): void {
 }
 
 function isSourceMode(): boolean {
-  const sourceEl = document.querySelector<HTMLElement>("#source-editor")
+  const sourceEl = focusedSource<HTMLElement>("#source-editor")
   return sourceEl ? getComputedStyle(sourceEl).display !== "none" : false
 }
 
@@ -171,7 +178,7 @@ function searchProseMirror(q: string): void {
 }
 
 function searchSource(q: string): void {
-  const ta = document.querySelector<HTMLTextAreaElement>("#source-editor textarea")
+  const ta = focusedSource<HTMLTextAreaElement>("#source-editor textarea")
   if (!ta) { totalMatches = 0; return }
 
   const text = ta.value
@@ -215,7 +222,7 @@ function applyMatch(idx: number): void {
 }
 
 function showSourceMatch(idx: number): void {
-  const ta = document.querySelector<HTMLTextAreaElement>("#source-editor textarea")
+  const ta = focusedSource<HTMLTextAreaElement>("#source-editor textarea")
   if (!ta || idx >= srcPositions.length) return
 
   const { start, end } = srcPositions[idx]

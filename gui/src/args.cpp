@@ -1,6 +1,49 @@
 #include "args.h"
 #include "CLI11/CLI11.hpp"
 #include <cstdlib>
+#include <iostream>
+
+#ifndef _WIN32
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+namespace
+{
+/// First non-empty line of stdin, trimmed (CR/LF/space). Empty when stdin has
+/// nothing to give. This is what lets `fd NAME | inb4doc` open the match.
+std::string first_stdin_line()
+{
+    std::string line;
+    while (std::getline(std::cin, line))
+    {
+        auto end = line.find_last_not_of(" \t\r\n");
+        if (end == std::string::npos)
+            continue;
+        auto begin = line.find_first_not_of(" \t");
+        return line.substr(begin, end - begin + 1);
+    }
+    return {};
+}
+
+#ifndef _WIN32
+/// True when stdin is a pipe (not a terminal, /dev/null or a file) — the shape
+/// of `producer | inb4doc`. A desktop launcher hands over /dev/null instead.
+bool stdin_is_pipe()
+{
+    struct stat st{};
+    return fstat(STDIN_FILENO, &st) == 0 && S_ISFIFO(st.st_mode);
+}
+
+/// Wait up to `ms` for stdin to become readable (data or EOF).
+bool stdin_ready(int ms)
+{
+    pollfd pfd{STDIN_FILENO, POLLIN, 0};
+    return poll(&pfd, 1, ms) > 0;
+}
+#endif
+} // namespace
 
 parsed_args parse_args(int argc, char **argv)
 {
@@ -39,7 +82,8 @@ parsed_args parse_args(int argc, char **argv)
                    "(mutually exclusive with --host/--port)");
     app.add_option("content-root", args.content_root,
                    "Content directory, or a single .md file to open directly "
-                   "(first positional arg)");
+                   "(first positional arg); \"-\" or a piped stdin reads the path "
+                   "from the first line of stdin, e.g. fd NAME | inb4doc");
     app.add_option("--live-port", args.live_port,
                    "Live preview server port (default: 5000)");
     app.add_option("--favicon", args.favicon, "Window icon path");
@@ -61,6 +105,19 @@ parsed_args parse_args(int argc, char **argv)
     {
         std::exit(app.exit(e));
     }
+
+    // Piped input names the document: `fd SPECIFIC-DOC | inb4doc`. An explicit
+    // "-" waits for the producer as long as it takes; with no argument at all
+    // a pipe is only honoured if it speaks within a few seconds, so a launcher
+    // that leaves an idle pipe open can never wedge the window.
+#ifndef _WIN32
+    const bool dash = args.content_root == "-";
+    const bool implicit = args.content_root.empty() && args.open_uri.empty() &&
+                          args.host.empty() && args.editor_root.empty() &&
+                          stdin_is_pipe() && stdin_ready(3000);
+    if (dash || implicit)
+        args.content_root = first_stdin_line();
+#endif
 
     return args;
 }

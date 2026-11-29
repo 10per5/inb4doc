@@ -1,3 +1,4 @@
+import { editorHub } from "@/stores/pane-hub"
 import { Controller } from "@hotwired/stimulus"
 import type { EditorView } from "prosemirror-view"
 import type { Node as PMNode } from "prosemirror-model"
@@ -133,13 +134,7 @@ export default class StatusBarController extends Controller {
   }
 
   private getEditorView(): EditorView | null {
-    const el = document.querySelector("#editor-area")
-    if (!el) return null
-    const controller = this.application.getControllerForElementAndIdentifier(
-      el,
-      "editor",
-    ) as EditorController | null
-    return controller?.getEditor()?.view ?? null
+    return editorHub.focused()?.getEditor()?.view ?? null
   }
 
   private showPath(): void {

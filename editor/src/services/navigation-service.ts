@@ -1,3 +1,4 @@
+import { tabsStore } from "@/stores/tabs-store";
 import {
   createNewItem,
   deletePages,
@@ -42,6 +43,7 @@ import { confirmDialog } from "@/controllers/dialog/dialog";
  * save of a renamed new page write its body without frontmatter.
  */
 function movePageState(from: string, to: string): void {
+  tabsStore.rename(from, to);
   const page = pagesStore.get(from);
   pagesStore.clearPath(to);
   if (!page) return;
@@ -73,6 +75,8 @@ export class NavigationService {
     this.cache = cache;
 
     this.unsubs.push(
+      // Split view: focusing the other pane makes ITS document the current one.
+      appEvents.on(AppEvent.PaneFocusChanged, () => this.syncToFocusedPane()),
       appEvents.on(AppEvent.Navigate, ({ path, query, matchIndex, blockText, headingPath }) =>
         this.navigate(path, true, query, matchIndex, blockText, headingPath),
       ),
@@ -130,6 +134,28 @@ export class NavigationService {
 
   getCurrentPath(): string {
     return this.currentPath;
+  }
+
+  /**
+   * Adopt the focused pane's document as "the current one" without loading
+   * anything: the pane already shows it. Everything keyed on the current path
+   * (dirty badge, meta panel, sidebar highlight, URL, tint) follows.
+   */
+  private syncToFocusedPane(): void {
+    const path = this.editor.getCurrentPath();
+    if (path && path !== this.currentPath) {
+      this.currentPath = path;
+      this.editor.setCurrentPath(path);
+      this.cache.setCurrentPath(path);
+      replacePath(path);
+      const el = this.editor.element as HTMLElement;
+      clearEditorTint(el);
+      updateEditorTint(el, path, this.cache.getPendingOps());
+      appEvents.emit(AppEvent.SidebarActive, { path });
+      appEvents.emit(AppEvent.MetaPanelReload);
+      dirtyTrackingService.recompute();
+    }
+    appEvents.emit(AppEvent.OutlineChanged);
   }
 
   /**
@@ -434,6 +460,7 @@ export class NavigationService {
       o => o.type === PendingOpType.Create && o.path === openPath
     );
     await deletePages(this.cache, pagePaths, () => {
+      const nextTab = tabsStore.close(...pagePaths);
       for (const pagePath of pagePaths) {
         pagesStore.clearPath(pagePath);
         const indexPath = pagePath + "/" + HOME_PATH;
@@ -441,6 +468,7 @@ export class NavigationService {
       }
       if (openHadPendingCreate) {
         appEvents.emit(AppEvent.NoFileView, { lastPath: affected });
+        if (nextTab) void this.navigate(nextTab);
       } else if (affected) {
         updateEditorTint(this.editor.element as HTMLElement, openPath, this.cache.getPendingOps());
       }

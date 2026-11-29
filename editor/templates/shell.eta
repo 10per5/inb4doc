@@ -31,6 +31,7 @@
         </nav>
 <% } %>
         <div class="book-content">
+          <div id="doc-tabs" class="doc-tabs" role="tablist" aria-label="Open documents" data-controller="tabs" data-tabs-pane="a" data-tabs-mode="global" hidden></div>
           <div id="app-toolbar" class="app-toolbar toolbar-skeleton" data-controller="topbar">
             <%~ include('partials/skeleton-topbar', it) %>
           </div>

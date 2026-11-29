@@ -32,7 +32,7 @@ export function setTaskChecked(view: EditorView, checked: boolean): void {
 }
 
 /**
- * Toggle `checked` on the list items under the selection — the topbar
+ * Toggle `checked` on the task items under the selection — the topbar
  * dropdown's "Check/Uncheck" item. The quick bar's
  * MarkTask/UnmarkTask set the state explicitly; this flips the covered items
  * only. A caret flips just its own item; a multi-item selection (drag or
@@ -40,25 +40,25 @@ export function setTaskChecked(view: EditorView, checked: boolean): void {
  * the list-conversion code: an item counts when the selection touches its own
  * paragraph, never merely a nested list inside it.
  */
-export function toggleTaskChecked(view: EditorView): void {
+export function toggleTaskChecked(view: EditorView): boolean {
   const { state, dispatch } = view
   const { $from, $to } = state.selection
-  const touched = collectTouchedLists(state, $from.pos, $to.pos)
-  if (touched.length === 0) return
+  const tasks = collectTouchedLists(state, $from.pos, $to.pos).filter(
+    (t) => t.node.attrs.kind === "task",
+  )
+  if (tasks.length === 0) return false
+  // One shared target, so a mixed selection ends up uniform: check everything
+  // while any item is still open, uncheck only when all are already done.
+  const next = tasks.some((t) => !t.node.attrs.checked)
   const tr = state.tr
-  let toggled = false
-  for (const t of touched) {
-    const curPos = tr.mapping.map(t.pos)
-    const list = tr.doc.nodeAt(curPos)
-    if (!list || list.type.name !== "list") continue
-    if (typeof list.attrs.checked !== "boolean") continue
-    tr.setNodeMarkup(curPos, undefined, {
-      ...list.attrs,
-      checked: !list.attrs.checked,
+  for (const t of tasks) {
+    tr.setNodeMarkup(tr.mapping.map(t.pos), undefined, {
+      ...t.node.attrs,
+      checked: next,
     })
-    toggled = true
   }
-  if (toggled) dispatch(tr.scrollIntoView())
+  dispatch(tr.scrollIntoView())
+  return true
 }
 
 /**

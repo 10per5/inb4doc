@@ -1,5 +1,5 @@
 /* ── Layout Runtime Behaviors ─────────────────────────────────────────
- * The structural layout (grid, sidebar/toolbar/aside sizing, #editor-area)
+ * The structural layout (grid, sidebar/toolbar/aside sizing, :is(#editor-area, .pane-b))
  * lives in lib/style/layout.css — a build-time asset inlined into <head>
  * by lib/build.ts so skeletons fill their slots before app.css arrives.
  * This file keeps only runtime-only behaviors: mobile drawers, editor
@@ -42,16 +42,16 @@
 
 /* ── Main Content Area ─────────────────────────────────────────────── */
 
-#inb4doc-editor {
+:is(#inb4doc-editor, .pane-b .pane-editor) {
   flex: 1;
   position: relative;
 }
 
-#inb4doc-editor .ProseMirror {
+:is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
   padding: var(--editor-padding-y) var(--editor-padding-x);
 }
 
-#inb4doc-editor hr {
+:is(#inb4doc-editor, .pane-b .pane-editor) hr {
   border: none;
   margin-block: unset;
   background-color: color-mix(in srgb, black, transparent 80%);
@@ -88,7 +88,7 @@
 }
 
 /* Source-mode Apply/Cancel strip — same chrome as the status bar, pinned
- * directly above it. Lives in .book-content (not inside #editor-area) so it
+ * directly above it. Lives in .book-content (not inside :is(#editor-area, .pane-b)) so it
  * stays put while the source textarea scrolls, and stays in the shell
  * controller's scope for its data-actions. */
 .source-statusbar {
@@ -136,12 +136,12 @@
     display: none !important;
   }
 
-  #editor-area {
+  :is(#editor-area, .pane-b) {
     max-width: 100%;
     width: 100%;
   }
 
-  #inb4doc-editor .ProseMirror {
+  :is(#inb4doc-editor, .pane-b .pane-editor) .ProseMirror {
     padding: 0;
   }
 }

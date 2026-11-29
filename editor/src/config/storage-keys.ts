@@ -44,6 +44,8 @@ export const STORE_PENDING_OPS = "pending-ops"
 export const STORE_PREFS = "prefs"
 /** Storage entity type for connection config. */
 export const STORE_CONNECTIONS = "connections"
+/** Storage entity type for the open tabs / split layout (per provider). */
+export const STORE_WORKSPACE = "workspace"
 /** Storage entity type for the global recent-projects list. */
 export const STORE_RECENT_PROJECTS = "recent-projects"
 
