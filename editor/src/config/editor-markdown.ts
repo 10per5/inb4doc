@@ -57,14 +57,8 @@ function mathInlineRule(md: MarkdownIt) {
     const content = src.slice(pos + 1, next);
     if (/^\s|\s$/.test(content)) return false;
     if (/\d/.test(src[next + 1] ?? "")) return false;
-    if (!silent) {
-      state.pos = pos + 1;
-      state.posMax = next;
-      state.push("math_inline", "math", 0).content = content;
-      state.pos = next + 1;
-    } else {
-      state.pos = pos + 1;
-    }
+    if (!silent) state.push("math_inline", "math", 0).content = content;
+    state.pos = next + 1;
     return true;
   });
 }
