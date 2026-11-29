@@ -73,8 +73,8 @@
 
 /* In split view each pane carries its own strip at its top edge. */
 .doc-tabs--pane {
-  margin: 0 -0.5rem;
-  width: calc(100% + 1rem);
+  margin: 0 -1rem;
+  width: calc(100% + 2rem);
 }
 .doc-tabs.is-focused-pane .doc-tab.is-active {
   box-shadow: inset 0 -2px 0 var(--color-accent);

@@ -240,7 +240,11 @@ body.layout-focused :is(#editor-area, .pane-b) {
 
 /* ── Split view (two editor panes) ──────────────────────────────────
  * Each pane scrolls on its own; the page scroller (.book-layout) stops
- * scrolling so the two documents never move together. */
+ * scrolling so the two documents never move together.
+ * The pane selectors are `:is(#editor-area, .editor-pane)` on purpose: pane A
+ * is matched by the id rules above (align-self: center, max-width, …), and a
+ * plain class selector would lose to them — the pane then sized to its content,
+ * never overflowed, and could not scroll. */
 body.layout-split .book-layout {
   overflow: hidden;
 }
@@ -253,16 +257,32 @@ body.layout-split .book-page {
 }
 body.layout-split .book-page-main {
   flex-direction: row;
-  gap: 0.75rem;
+  gap: 0;
   min-height: 0;
 }
-body.layout-split .editor-pane {
+body.layout-split :is(#editor-area, .editor-pane) {
   flex: 1 1 0;
+  align-self: stretch;
+  width: auto;
   min-width: 0;
+  min-height: 0;
   max-width: none;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding-bottom: 6em;
+  padding: 0 1rem 6em;
+  transition: opacity 0.15s ease;
 }
-body.layout-split .editor-pane.is-focused {
+/* The divider between the panes. */
+body.layout-split .editor-pane.pane-b {
+  border-left: 1px solid var(--color-border);
+}
+/* Focus: accent bar on the active pane, the idle one recedes. */
+body.layout-split :is(#editor-area, .editor-pane).is-focused {
   box-shadow: inset 0 2px 0 var(--color-accent);
+}
+body.layout-split :is(#editor-area, .editor-pane):not(.is-focused) {
+  opacity: 0.6;
+}
+body.layout-split :is(#editor-area, .editor-pane):not(.is-focused):hover {
+  opacity: 0.85;
 }
