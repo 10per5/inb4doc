@@ -10,8 +10,8 @@ import { isMobileDock } from "@/utils/mobile"
 // Strip of open documents for one pane. Two shapes share this controller:
 //   data-tabs-mode="global" — the full-width strip above the toolbar, shown
 //     when there is a single pane and more than one document is open;
-//   data-tabs-mode="pane"   — a strip at the top of a pane, shown for both
-//     panes while the view is split (each pane keeps its own list).
+//   data-tabs-mode="pane"   — a strip at the top of a pane while the view is split,
+//     shown per pane only once that pane has more than one document open.
 // Large viewports only. Turning tabs off lives in Preferences ▸ Accessibility.
 const BAR_HEIGHT = "28px"
 
@@ -59,7 +59,7 @@ export default class TabsController extends Controller {
     if (!prefsStore.showTabs || !this.media.matches || isMobileDock()) return false
     const count = tabsFor(this.pane).list().length
     if (this.global) return !editorHub.isSplit() && count >= 2
-    return editorHub.isSplit() && editorHub.get(this.pane) !== undefined && count >= 1
+    return editorHub.isSplit() && editorHub.get(this.pane) !== undefined && count >= 2
   }
 
   private setBarHeight(on: boolean): void {
