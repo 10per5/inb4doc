@@ -31,7 +31,7 @@ runs:
   using: composite
   steps:
     - name: Cache Bun packages
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.bun/install/cache
         key: bun-${{ hashFiles('editor/bun.lock', 'editor/package.json', '.github/actions/build-editor/action.yml') }}

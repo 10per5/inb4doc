@@ -25,7 +25,7 @@ runs:
         echo "sha=$(sed -n 's/^hugo: //p' .github/predep-shas.yml)" >> $GITHUB_OUTPUT
 
     - name: Cache Hugo binary
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.cache/predep
         key: hugo-binary-${{ hashFiles('hugo-view/predep.toml', '.github/predep-shas.yml') }}
@@ -36,7 +36,7 @@ runs:
       run: predep --privileged ${{ steps.predep-sha.outputs.sha }} hugo-binary
 
     - name: Cache Hugo theme
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: hugo-view/themes
         key: hugo-theme-${{ hashFiles('hugo-view/predep.toml', '.github/predep-shas.yml') }}
@@ -47,7 +47,7 @@ runs:
       run: predep --privileged ${{ steps.predep-sha.outputs.sha }} hugo-theme
 
     - name: Cache Hugo resources
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: hugo-view/resources
         key: hugo-resources-${{ hashFiles('hugo-view/predep.toml', '.github/predep-shas.yml', 'hugo-view/hugo.toml', 'hugo-view/layouts/**', 'content/**', '.github/actions/build-hugo/action.yml') }}
