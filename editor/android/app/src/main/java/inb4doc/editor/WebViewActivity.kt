@@ -66,6 +66,22 @@ class WebViewActivity : AppCompatActivity() {
         getExternalFilesDir(null)?.let { File(it, "JsStaticFs") }
             ?: File(filesDir, "JsStaticFs")
 
+    // Farm names chunks <name>-<8 hex content hash>.js/.css, so a bundled file
+    // with the same path is byte-identical to the remote one. Unhashed files
+    // (index.html, app.js, manifest.json, katex.css, icons) never match: they
+    // can change under the same name, so the updater always downloads them.
+    private val hashedChunk = Regex("""^assets/[^/]+-[0-9a-f]{8}\.(js|css)$""")
+
+    private fun hasBundledChunk(rel: String): Boolean {
+        if (!hashedChunk.matches(rel)) return false
+        return try {
+            assets.open("editor/$rel").close()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     // The APK ships the full editor, so a freshly installed/upgraded APK must
     // win over editor files downloaded under the previous install — otherwise
     // the populated data dir keeps booting the older copy. The stamp records
@@ -264,6 +280,15 @@ class WebViewActivity : AppCompatActivity() {
                                 serveFile(rel, dataFile)
                             } catch (e: Exception) {
                                 Log.w("inb4doc", "intercept failed for $rel", e)
+                                null
+                            }
+                        }
+                        // Content-hashed chunk the updater skipped because the
+                        // APK already carries the identical file (updaterHas).
+                        if (hasBundledChunk(rel)) {
+                            return try {
+                                WebResourceResponse(guessMime(rel), null, assets.open("editor/$rel"))
+                            } catch (e: Exception) {
                                 null
                             }
                         }
@@ -571,11 +596,14 @@ class WebViewActivity : AppCompatActivity() {
             }
         }
 
+        // A content-hashed chunk the APK already ships counts as stored, so an
+        // update only downloads what actually changed; the data-dir intercept
+        // serves it from the APK.
         @JavascriptInterface
         fun updaterHas(path: String): String {
             if (path.isEmpty() || path.contains("..")) return jsonData(false)
             val target = resolveWithin(dataEditorDir(), path) ?: return jsonData(false)
-            return jsonData(target.isFile)
+            return jsonData(target.isFile || hasBundledChunk(path))
         }
 
         @JavascriptInterface

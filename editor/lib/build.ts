@@ -217,6 +217,9 @@ if (!renderTemplates) {
     // ${UPDATE_BASE}/assets/manifest.json is valid.
     const jsonManifest = {
       buildVersion,
+      // package.json version (0.0.7p24 — bumped on every build commit): the
+      // fetch updater only adopts a remote build with a higher one.
+      appVersion: process.env.APP_VERSION || "",
       appHash,
       indexHash,
       affectedBy: manifest.affectedBy,

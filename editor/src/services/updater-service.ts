@@ -2,7 +2,8 @@ import type { ModuleRegistry } from "@/services/module-registry-service"
 import { getLoadedChunkNames } from "@/services/module-registry-service"
 import { updaterDiff, updaterTransfer, isStaleVersion } from "@/eta/updater-core"
 import { appEvents, AppEvent } from "@/stores/app-events"
-import { updateBase, isDev, bootedAppHash, bootedIndexHash } from "@/config"
+import { updateBase, isDev, bootedAppHash, bootedIndexHash, appVersion } from "@/config"
+import { isNewerAppVersion } from "@/utils/version"
 import { hasFunc, AppFunc } from "$/build/build-mode"
 import { logger } from "@/utils/logger"
 import { prefsStore } from "@/stores/preferences-store"
@@ -41,6 +42,8 @@ export interface UpdaterStorage {
 // Shape of the remote assets/manifest.json emitted by lib/build.ts.
 interface RemoteManifest {
   buildVersion: number
+  /** package.json version of the build; absent on older deployments. */
+  appVersion?: string
   appHash: string
   indexHash: string
   affectedBy: Record<string, string[]>
@@ -448,6 +451,19 @@ export function startUpdater(registry: ModuleRegistry): void {
       }
       const manifest = (await res.json()) as RemoteManifest
       if (!manifest || typeof manifest.buildVersion !== "number") return
+      // A full bundle already runs a complete editor: only a higher version is
+      // an update. A different-but-older remote (main's deployment vs a newer
+      // branch APK) would otherwise "update" the app backwards. Thin shells
+      // skip this — they need the remote editor regardless.
+      if (
+        hasFunc(AppFunc.FullBundle) &&
+        !isNewerAppVersion(manifest.appVersion ?? "", appVersion)
+      ) {
+        if (manual) {
+          showNotification("You are on the latest version.", { type: "success", id: "app-update" })
+        }
+        return
+      }
       runApply(manifest, manual)
     } catch (err) {
       console.warn("[updater] manifest check failed:", err)
