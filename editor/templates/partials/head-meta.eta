@@ -5,6 +5,8 @@
 
   <meta name="update-base" content="<%= it.UPDATE_BASE %>" />
 
+  <meta name="updates-opt-in" content="<%= it.UPDATES_OPT_IN ? "1" : "0" %>" />
+
   <meta name="app-version" content="<%= it.APP_VERSION %>" />
 
   <meta name="debug-logging" content="<%= it.DEBUG_LOGGING ? "1" : "0" %>" />
@@ -14,13 +16,13 @@
   <link rel="manifest" href="<%= it.ASSET_BASE %>manifest.json" />
 
   <title>inb4doc - Your notes, where you need them</title>
-  <meta name="description" content="Live markdown editor for browser, desktop, and mobile. Connect providers to export wikis, static sites, and more.">
+  <meta name="description" content="Markdown-first, plugin-driven editor for browser, desktop and mobile. Extended syntax, connected providers, and export to wikis, static sites and more.">
   <meta property="og:site_name" content="inb4doc">
   <meta property="og:type" content="website">
   <meta property="og:title" content="inb4doc - Your notes, where you need them">
-  <meta property="og:description" content="Live markdown editor for browser, desktop, and mobile. Connect providers to export wikis, static sites, and more.">
+  <meta property="og:description" content="Markdown-first, plugin-driven editor for browser, desktop and mobile. Extended syntax, connected providers, and export to wikis, static sites and more.">
   <meta property="og:image" content="<%= it.EDITOR_SELF_BASE %>/opengraph.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="inb4doc - Your notes, where you need them">
-  <meta name="twitter:description" content="Live markdown editor for browser, desktop, and mobile. Connect providers to export wikis, static sites, and more.">
+  <meta name="twitter:description" content="Markdown-first, plugin-driven editor for browser, desktop and mobile. Extended syntax, connected providers, and export to wikis, static sites and more.">
   <meta name="twitter:image" content="<%= it.EDITOR_SELF_BASE %>/opengraph.png">

@@ -2,7 +2,7 @@ import type { ModuleRegistry } from "@/services/module-registry-service"
 import { getLoadedChunkNames } from "@/services/module-registry-service"
 import { updaterDiff, updaterTransfer, isStaleVersion } from "@/eta/updater-core"
 import { appEvents, AppEvent } from "@/stores/app-events"
-import { updateBase, isDev, bootedAppHash, bootedIndexHash, appVersion } from "@/config"
+import { updateBase, updatesOptIn, isDev, bootedAppHash, bootedIndexHash, appVersion } from "@/config"
 import { isNewerAppVersion } from "@/utils/version"
 import { hasFunc, AppFunc } from "$/build/build-mode"
 import { logger } from "@/utils/logger"
@@ -478,11 +478,19 @@ export function startUpdater(registry: ModuleRegistry): void {
     return true
   }
 
+  // Opt-in builds (F-Droid) make no background request while automatic updates
+  // are off; the pref is read per tick, so turning it on takes effect without a
+  // restart. Manual Update (requestUpdate) bypasses this.
+  const scheduledCheck = (): void => {
+    if (updatesOptIn && !prefsStore.mobileAutoUpdate) return
+    void check()
+  }
+
   // Check immediately (a populated-but-behind data dir should catch up fast),
   // then on the interval and when the window becomes visible again.
-  check()
-  setInterval(() => void check(), UPDATE_INTERVAL)
+  scheduledCheck()
+  setInterval(scheduledCheck, UPDATE_INTERVAL)
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") check()
+    if (document.visibilityState === "visible") scheduledCheck()
   })
 }

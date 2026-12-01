@@ -1,5 +1,6 @@
 import { STORE_PREFS } from "@/config/storage-keys";
 import { storageService } from "@/services/storage-service";
+import { updatesOptIn } from "@/config/updates-opt-in";
 import type {
   WikiPrefs,
   ImageStorageMode,
@@ -16,7 +17,7 @@ const DEFAULTS: WikiPrefs = {
   spellcheck: false,
   spellcheckLanguages: ["en"],
   followCaretToolbar: true,
-  mobileAutoUpdate: true,
+  mobileAutoUpdate: !updatesOptIn,
   showTabs: true,
   customCss: "",
   markdownCompat: "modern",

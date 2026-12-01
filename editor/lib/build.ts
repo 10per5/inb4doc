@@ -71,6 +71,11 @@ const remoteUpdates = !fullBundle || hasFlag(AppFunc.RemoteUpdates)
 const UPDATE_BASE = (
   remoteUpdates ? process.env.UPDATE_BASE || `${LIVE_BASE}${MODE_UPDATE_SUBDIR[modeNum] ?? ""}` : ""
 ).replace(/\/+$/, "")
+// UPDATES_OPT_IN=1 (the F-Droid build) keeps the fetch updater but flips its
+// default: no background checks until the user turns "Update automatically" on
+// in Preferences ▸ General. F-Droid must not pull code from outside its repo
+// unless the user asked for it; the manual Update button still works.
+const UPDATES_OPT_IN = process.env.UPDATES_OPT_IN === "1"
 
 const criticalCss = [
   readFileSync(join(__dir, "style", "layout.css"), "utf-8"),
@@ -84,6 +89,7 @@ const context = {
   ASSET_BASE,
   LIVE_URL_BASE: process.env.LIVE_URL_BASE || "",
   UPDATE_BASE,
+  UPDATES_OPT_IN,
   APP_VERSION: process.env.APP_VERSION || "",
   DEBUG_LOGGING: process.env.DEBUG_LOGGING === "1",
   EDITOR_ACTION_PREFIX,

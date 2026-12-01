@@ -27,6 +27,8 @@ export const appVersion: string =
 export const updateBase: string =
   document.querySelector('meta[name="update-base"]')?.getAttribute("content") ?? "";
 
+export { updatesOptIn } from "@/config/updates-opt-in";
+
 // The hashes of the build this page was loaded with. The SW sends the incoming
 // build's hashes on activation; any difference means the entry pot (appHash) or
 // the shell (indexHash) changed since boot, which a hot swap can never apply —

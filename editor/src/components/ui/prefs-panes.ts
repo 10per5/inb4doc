@@ -1,5 +1,5 @@
 import * as icons from "@/eta/icons"
-import { appVersion } from "@/config"
+import { appVersion, updatesOptIn } from "@/config"
 import { prefsStore } from "@/stores/preferences-store"
 import { treeStore } from "@/stores/tree-store"
 import { pagesStore } from "@/stores/page-store"
@@ -153,6 +153,7 @@ export function buildPrefsPanes(active: PrefsSection, controller = "prefs"): Pre
       controller,
       icons: ICONS,
       showUpdates: hasFunc(AppFunc.MobileBridge),
+      updatesOptIn,
     }),
     [PrefsSection.Editor]: renderEditor({
       prefs,
