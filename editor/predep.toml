@@ -40,5 +40,5 @@ description = "Build Android APK via Docker"
 type = "docker"
 outputs = ["root://android/bin/inb4doc.apk"]
 recipe = "images/android.Dockerfile"
-target = "/output/apk/app-debug.apk"
+target = "/output/apk/inb4doc.apk"
 dest = "root://android/bin/inb4doc.apk"

@@ -18,6 +18,10 @@ inputs:
     description: Update base URL the fetch updater pulls the live editor from (per-buildmode deployment subdir)
     required: false
     default: ""
+  bun-version:
+    description: Bun version to install (pin an exact version for reproducible builds)
+    required: false
+    default: "latest"
   output-path:
     description: Directory (relative to repo root) to copy the built editor/public/ into. Leave empty to skip.
     required: false
@@ -27,7 +31,7 @@ runs:
   using: composite
   steps:
     - name: Cache Bun packages
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.bun/install/cache
         key: bun-${{ hashFiles('editor/bun.lock', 'editor/package.json', '.github/actions/build-editor/action.yml') }}
@@ -37,7 +41,7 @@ runs:
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
-        bun-version: latest
+        bun-version: ${{ inputs.bun-version }}
 
     - name: Build editor
       working-directory: editor

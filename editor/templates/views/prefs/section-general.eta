@@ -16,7 +16,11 @@
       <input type="checkbox" id="inb4doc-auto-update-checkbox" <%= it.prefs.mobileAutoUpdate ? "checked" : "" %> data-action="change-><%= it.controller %>#mobileAutoUpdateChanged">
       <span class="prefs-row-text">
         <span class="prefs-row-label">Update automatically</span>
+        <% if (it.updatesOptIn) { %>
+        <span class="prefs-row-hint">Check for and download new versions of the editor from the project site in the background. Off — nothing is fetched until you press Update.</span>
+        <% } else { %>
         <span class="prefs-row-hint">Download new versions in the background. Off — you are told once per session and update from here.</span>
+        <% } %>
       </span>
     </label>
     <button type="button" class="btn prefs-inline-btn" data-action="click-><%= it.controller %>#updateNow">Update</button>

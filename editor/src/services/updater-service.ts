@@ -2,7 +2,8 @@ import type { ModuleRegistry } from "@/services/module-registry-service"
 import { getLoadedChunkNames } from "@/services/module-registry-service"
 import { updaterDiff, updaterTransfer, isStaleVersion } from "@/eta/updater-core"
 import { appEvents, AppEvent } from "@/stores/app-events"
-import { updateBase, isDev, bootedAppHash, bootedIndexHash } from "@/config"
+import { updateBase, updatesOptIn, isDev, bootedAppHash, bootedIndexHash, appVersion } from "@/config"
+import { isNewerAppVersion } from "@/utils/version"
 import { hasFunc, AppFunc } from "$/build/build-mode"
 import { logger } from "@/utils/logger"
 import { prefsStore } from "@/stores/preferences-store"
@@ -41,6 +42,8 @@ export interface UpdaterStorage {
 // Shape of the remote assets/manifest.json emitted by lib/build.ts.
 interface RemoteManifest {
   buildVersion: number
+  /** package.json version of the build; absent on older deployments. */
+  appVersion?: string
   appHash: string
   indexHash: string
   affectedBy: Record<string, string[]>
@@ -281,8 +284,8 @@ export async function applyRemoteUpdate(
   // still drive the loader. `important[0]` is the site root ("/" → index.html).
   const indexUrl = remoteUrl(manifest.important[0] ?? "/")
   const firstRun = !hasFunc(AppFunc.FullBundle) && !precached.has(indexUrl)
-  // Opt-in: after the first download nothing is pulled until the user asks
-  // (Preferences ▸ General ▸ Update) or turns automatic updates on.
+  // Automatic updates off (mobile pref, default on): nothing is pulled until
+  // the user asks (Preferences ▸ General ▸ Update) or turns them back on.
   if (!firstRun && !autoApply) return "deferred"
   if (!firstRun && urls.some((u) => !precached.has(u))) {
     appEvents.emit(AppEvent.UpdateAvailable)
@@ -448,6 +451,19 @@ export function startUpdater(registry: ModuleRegistry): void {
       }
       const manifest = (await res.json()) as RemoteManifest
       if (!manifest || typeof manifest.buildVersion !== "number") return
+      // A full bundle already runs a complete editor: only a higher version is
+      // an update. A different-but-older remote (main's deployment vs a newer
+      // branch APK) would otherwise "update" the app backwards. Thin shells
+      // skip this — they need the remote editor regardless.
+      if (
+        hasFunc(AppFunc.FullBundle) &&
+        !isNewerAppVersion(manifest.appVersion ?? "", appVersion)
+      ) {
+        if (manual) {
+          showNotification("You are on the latest version.", { type: "success", id: "app-update" })
+        }
+        return
+      }
       runApply(manifest, manual)
     } catch (err) {
       console.warn("[updater] manifest check failed:", err)
@@ -462,11 +478,19 @@ export function startUpdater(registry: ModuleRegistry): void {
     return true
   }
 
+  // Opt-in builds (F-Droid) make no background request while automatic updates
+  // are off; the pref is read per tick, so turning it on takes effect without a
+  // restart. Manual Update (requestUpdate) bypasses this.
+  const scheduledCheck = (): void => {
+    if (updatesOptIn && !prefsStore.mobileAutoUpdate) return
+    void check()
+  }
+
   // Check immediately (a populated-but-behind data dir should catch up fast),
   // then on the interval and when the window becomes visible again.
-  check()
-  setInterval(() => void check(), UPDATE_INTERVAL)
+  scheduledCheck()
+  setInterval(scheduledCheck, UPDATE_INTERVAL)
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") check()
+    if (document.visibilityState === "visible") scheduledCheck()
   })
 }

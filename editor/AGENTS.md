@@ -265,6 +265,8 @@ by the parser) so `5.`/`6.` survive a round-trip.
 - `AppFunc` is a bitmask of feature flags derived from the current build mode via `hasFunc()`.
 - **Prefer `hasFunc(AppFunc.X)` over checking `BuildMode` directly.** This keeps runtime behavior decoupled from the deployment target and makes it easy to add new modes without scattering mode-name checks.
 - Meta tags in `templates/partials/head-meta.eta` are the bridge between build-time config and runtime. When adding a new build-time value, add the meta tag there and read it in `src/config/index.ts`.
+- `UPDATES_OPT_IN=1` (the F-Droid build, see `android/fdroid/README.md`) keeps `RemoteUpdates` but defaults `mobileAutoUpdate` to off, and `startUpdater` makes no background requests while it is off. Manual Update still checks. Don't add update traffic that bypasses `scheduledCheck` in `updater-service.ts`.
+- The APK's `versionName`/`versionCode` derive from `package.json` `version` in `android/app/build.gradle.kts`. Never hardcode them there; bump `package.json` (pre-push and the Android workflow check it against the branch / `build(vX.Y.Z)` commit).
 
 ## Supported Formatting in WYSIWYG
 

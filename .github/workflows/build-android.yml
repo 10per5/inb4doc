@@ -1,0 +1,157 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BUN_VERSION: 1.3.13
+  JAVA_VERSION: 21.0.13+9
+  GRADLE_VERSION: 8.11.1
+  ANDROID_PLATFORM: android-35
+  ANDROID_BUILD_TOOLS: 35.0.0
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Checkout + predep `init` (distributes the shared icons the editor build needs).
+      - uses: ./.github/actions/setup
+
+      # A build(vX.Y.Z[pN]) release commit must match editor/package.json — the
+      # APK's versionName/versionCode come from that file (app/build.gradle.kts),
+      # so a mismatch would ship the tag with a different in-app version.
+      - name: Read version
+        id: version
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        # grep exits 1 on no match; under pipefail that would fail the step, so
+        # non-release commits fall through to "dev" via `|| true`.
+        run: |
+          full=$(echo "$MSG" | grep -oP '(?<=^build\(v)[0-9]+\.[0-9]+\.[0-9]+(?:p[0-9]+)?(?=\))' | head -n 1 || true)
+          if [ -z "$full" ]; then
+            echo "version=dev" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          pkg=$(jq -r .version editor/package.json)
+          if [ "$full" != "$pkg" ]; then
+            echo "::error::Release commit says v$full but editor/package.json has $pkg"
+            exit 1
+          fi
+          echo "version=v${full%%p*}" >> $GITHUB_OUTPUT
+
+      # gui-mobile is FullBundle + RemoteUpdates: dist/ is the whole editor, and
+      # newer versions come from the /mobile deployment (automatic by default).
+      - uses: ./.github/actions/build-editor
+        with:
+          live-url-base: /inb4doc
+          build-mode: gui-mobile
+          update-base: https://10per5.github.io/inb4doc/editor-live/mobile
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Inject editor assets into Android project
+        run: |
+          rm -rf editor/android/app/src/main/assets/editor
+          mkdir -p editor/android/app/src/main/assets/editor
+          cp -r editor/dist/. editor/android/app/src/main/assets/editor/
+
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # The runner image already ships these SDK packages; sdkmanager only
+      # downloads when the image no longer has the pinned versions.
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"
+          echo "sdk.dir=$ANDROID_HOME" > editor/android/local.properties
+
+      # The repo has no gradlew script, so pin the same Gradle the Dockerfile uses.
+      # Caches the Gradle distribution, dependency jars and the build cache.
+      # cache-read-only: false lets every branch save the cache (by default only
+      # main writes it, so branch runs would re-download all dependencies).
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-read-only: false
+
+      # The keystore is optional: without the secrets the release APK is built
+      # unsigned (fine for the artifact, refused for a GitHub Release below).
+      # Secrets and how to create the keystore: docs/RELEASE.md.
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "INB4DOC_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret — building an unsigned release APK"
+          fi
+
+      - name: Build APK
+        working-directory: editor/android
+        env:
+          INB4DOC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          INB4DOC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          INB4DOC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon --build-cache assembleRelease
+
+      - name: Rename APK
+        id: apk
+        run: |
+          out=editor/android/app/build/outputs/apk/release
+          if [ -f "$out/app-release.apk" ]; then
+            cp "$out/app-release.apk" inb4doc-android.apk
+            echo "signed=true" >> $GITHUB_OUTPUT
+          else
+            cp "$out/app-release-unsigned.apk" inb4doc-android.apk
+            echo "signed=false" >> $GITHUB_OUTPUT
+          fi
+
+      # Releases only from main on a build(vX.Y.Z) commit; every other run
+      # (branches, non-release commits) just uploads the APK as an artifact.
+      - name: Decide release
+        id: release
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "${{ steps.version.outputs.version }}" != "dev" ]; then
+            if [ "${{ steps.apk.outputs.signed }}" != "true" ]; then
+              echo "::error::Release build is unsigned — set the ANDROID_KEYSTORE_* secrets before publishing"
+              exit 1
+            fi
+            echo "publish=true" >> $GITHUB_OUTPUT
+          else
+            echo "publish=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Upload artifact
+        if: steps.release.outputs.publish != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: inb4doc-android-${{ github.sha }}
+          path: inb4doc-android.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: steps.release.outputs.publish == 'true'
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: ${{ steps.version.outputs.version }}
+          files: inb4doc-android.apk
+          generate_release_notes: false

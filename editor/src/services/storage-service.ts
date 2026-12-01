@@ -30,7 +30,7 @@ export interface WikiPrefs {
   spellcheckLanguages: string[]
   /** Tab strip of open documents (large viewports only). */
   showTabs: boolean
-  /** Thin-shell mobile app: download updates automatically (opt-in). */
+  /** Mobile app: download updates automatically (default on; user can turn it off). */
   mobileAutoUpdate: boolean
   /** Mobile edit toolbar: follow the caret instead of staying pinned bottom. */
   followCaretToolbar: boolean

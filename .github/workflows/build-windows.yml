@@ -16,14 +16,14 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup MSVC command prompt
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Cache CMake
         id: cache-cmake
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\cmake
           key: cmake-4.4.0-rc1
@@ -56,21 +56,21 @@ jobs:
 
       - name: Cache WebView2 SDK
         id: cache-wv2
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\wv2
           key: webview2-1.0.3650.58
 
       - name: Cache Saucer source
         id: cache-saucer-src
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\saucer-src
           key: saucer-src-${{ env.SAUCER_COMMIT }}
 
       - name: Cache Saucer build
         id: cache-saucer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: gui\vendor\saucer
           key: saucer-windows-${{ env.SAUCER_COMMIT }}-${{ env.SAUCER_DIR }}
@@ -164,7 +164,7 @@ jobs:
           msbuild inb4doc-gui.sln /p:Configuration=release /p:Platform=x64 /m:$env:NUMBER_OF_PROCESSORS
 
       - name: Cache Bun packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('editor/bun.lock', 'editor/package.json') }}
@@ -230,7 +230,7 @@ jobs:
           if (-not (Test-Path $out)) { throw "makensis did not produce $out" }
 
       # - name: Upload artifact
-      #   uses: actions/upload-artifact@v4
+      #   uses: actions/upload-artifact@v7
       #   with:
       #     name: inb4doc-windows-x64-${{ steps.version.outputs.version }}
       #     path: inb4doc-windows-x86_64.zip

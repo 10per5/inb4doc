@@ -45,12 +45,12 @@ const ASSET_BASE = SELF_BASE ? `${SELF_BASE}/` : ""
 const modeStr = process.env.BUILD_MODE || "web-local"
 const modeNum = NAME_TO_BUILD_MODE[modeStr] ?? BuildMode.WebLocal
 // FullBundle ships the complete local bundle: a thin shell is simply the
-// absence of FullBundle (GuiMobile only), so full builds write the full
-// public/ instead of the thin boot set, and UPDATE_BASE empties so the build
-// carries every chunk and never fetches remotely. Default-on for web-local
-// (`bun dev` — a full self-contained bundle that updates from itself),
-// web-remote (the SW serves the whole public/) and gui-desktop (read-only
-// install payload); gui-mobile stays thin-shell + remote update.
+// absence of FullBundle, so full builds write the full public/ instead of the
+// thin boot set, and UPDATE_BASE empties unless the mode carries RemoteUpdates.
+// On for every mode today: web-local (`bun dev` — a full self-contained bundle
+// that updates from itself), web-remote (the SW serves the whole public/),
+// gui-desktop (read-only install payload) and gui-mobile (full APK + opt-in
+// remote updates).
 const hasFlag = (func: AppFunc): boolean => !!(SUPPORTED_MODES[func] & modeNum)
 const fullBundle = hasFlag(AppFunc.FullBundle)
 
@@ -64,11 +64,18 @@ const MODE_UPDATE_SUBDIR: Partial<Record<BuildMode, string>> = {
   [BuildMode.GuiDesktop]: "/desktop",
   [BuildMode.GuiMobile]: "/mobile",
 }
-// An explicit UPDATE_BASE always wins (per-mode CI override). FullBundle
-// overrides both: an empty base disables the fetch updater entirely.
+// An explicit UPDATE_BASE always wins (per-mode CI override). A FullBundle
+// build without RemoteUpdates overrides both: an empty base disables the fetch
+// updater entirely.
+const remoteUpdates = !fullBundle || hasFlag(AppFunc.RemoteUpdates)
 const UPDATE_BASE = (
-  fullBundle ? "" : process.env.UPDATE_BASE || `${LIVE_BASE}${MODE_UPDATE_SUBDIR[modeNum] ?? ""}`
+  remoteUpdates ? process.env.UPDATE_BASE || `${LIVE_BASE}${MODE_UPDATE_SUBDIR[modeNum] ?? ""}` : ""
 ).replace(/\/+$/, "")
+// UPDATES_OPT_IN=1 (the F-Droid build) keeps the fetch updater but flips its
+// default: no background checks until the user turns "Update automatically" on
+// in Preferences ▸ General. F-Droid must not pull code from outside its repo
+// unless the user asked for it; the manual Update button still works.
+const UPDATES_OPT_IN = process.env.UPDATES_OPT_IN === "1"
 
 const criticalCss = [
   readFileSync(join(__dir, "style", "layout.css"), "utf-8"),
@@ -82,6 +89,7 @@ const context = {
   ASSET_BASE,
   LIVE_URL_BASE: process.env.LIVE_URL_BASE || "",
   UPDATE_BASE,
+  UPDATES_OPT_IN,
   APP_VERSION: process.env.APP_VERSION || "",
   DEBUG_LOGGING: process.env.DEBUG_LOGGING === "1",
   EDITOR_ACTION_PREFIX,
@@ -103,10 +111,9 @@ const context = {
   // gui-mobile. Web-local ships the dock markup too, but keeps sidebar/meta so
   // the desktop viewport (mobileDock off at runtime) shows the full chrome.
   dockReplacesChrome: modeNum === BuildMode.GuiMobile,
-  webAdaptive:
-    modeNum === BuildMode.WebLocal ||
-    modeNum === BuildMode.WebRemote ||
-    modeNum === BuildMode.GuiDesktop,
+  // Every host except gui-mobile serves the shell from an HTTP origin, so
+  // assets resolve against ASSET_BASE. gui-mobile boots a file:// copy.
+  assetBaseHref: modeNum !== BuildMode.GuiMobile,
 }
 
 const html = renderShell(eta, templatesSrc, context as Record<string, unknown>)
@@ -117,7 +124,11 @@ const styleFlags = {
   mobileCss: hasFlag(AppFunc.MobileCss),
   mobileDock: hasFlag(AppFunc.MobileDock),
   dockReplacesChrome: modeNum === BuildMode.GuiMobile,
-  webAdaptive:
+  // The layout is picked at runtime from the viewport width (shell.eta sets
+  // mobile-layout / desktop-layout pre-paint): web-local, web-remote and
+  // gui-desktop, including the 768–1199px tablet band. gui-mobile is always the
+  // phone layout, even on a tablet. Rules both layouts need belong outside it.
+  viewportLayout:
     modeNum === BuildMode.WebLocal ||
     modeNum === BuildMode.WebRemote ||
     modeNum === BuildMode.GuiDesktop,
@@ -215,6 +226,9 @@ if (!renderTemplates) {
     // ${UPDATE_BASE}/assets/manifest.json is valid.
     const jsonManifest = {
       buildVersion,
+      // package.json version (0.0.7p24 — bumped on every build commit): the
+      // fetch updater only adopts a remote build with a higher one.
+      appVersion: process.env.APP_VERSION || "",
       appHash,
       indexHash,
       affectedBy: manifest.affectedBy,

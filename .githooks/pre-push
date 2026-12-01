@@ -34,9 +34,12 @@ else
 fi
 
 # --- Check 2: editor/package.json version (version branches only) ---
-# Accept either base version (X.Y.Z) or full patch (X.Y.ZpN)
-expected_base=$(echo "$branch" | sed -n 's/^v\([0-9]\+\.[0-9]\+\.[0-9]\+\)p[0-9]\+$/\1/p')
+# Branch vX.Y.Z wants X.Y.Z; branch vX.Y.ZpN accepts either X.Y.Z or X.Y.ZpN.
+# The Android versionName/versionCode derive from this field
+# (editor/android/app/build.gradle.kts), so it is the one place to bump.
+expected_base=$(echo "$branch" | sed -n 's/^v\([0-9]\+\.[0-9]\+\.[0-9]\+\)\(p[0-9]\+\)\?$/\1/p')
 expected_full=$(echo "$branch" | sed -n 's/^v\([0-9]\+\.[0-9]\+\.[0-9]\+p[0-9]\+\)$/\1/p')
+expected_full=${expected_full:-$expected_base}
 
 if [ -z "$expected_base" ]; then
   echo "→ Not a version branch ($branch), skipping package.json version check."

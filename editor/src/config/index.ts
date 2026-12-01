@@ -21,11 +21,13 @@ export const staticSiteGeneration: boolean = hasFunc(AppFunc.StaticSiteGeneratio
 export const appVersion: string =
   document.querySelector('meta[name="app-version"]')?.getAttribute("content") ?? "";
 
-// The remote base the fetch updater transports pull from (non-FullBundle
-// builds — GuiMobile). Set at build time via UPDATE_BASE; empty means no fetch
-// updater.
+// The remote base the fetch updater transports pull from (thin shells and
+// RemoteUpdates builds — GuiMobile). Set at build time via UPDATE_BASE; empty
+// means no fetch updater.
 export const updateBase: string =
   document.querySelector('meta[name="update-base"]')?.getAttribute("content") ?? "";
+
+export { updatesOptIn } from "@/config/updates-opt-in";
 
 // The hashes of the build this page was loaded with. The SW sends the incoming
 // build's hashes on activation; any difference means the entry pot (appHash) or

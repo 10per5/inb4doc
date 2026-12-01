@@ -1,0 +1,12 @@
+inb4doc is a markdown-first editor with plugins and extended features, made for web, desktop and mobile and connected through providers. Your notes stay plain <i>.md</i> files in a folder you pick, so they work with git and any text editor.
+
+<b>Features</b>
+<ul>
+<li>WYSIWYG editing that saves standard markdown (tables, task lists, math, GitHub alerts)</li>
+<li>Open any folder through Android's storage picker; recent projects are remembered</li>
+<li>File explorer, document tabs and search</li>
+<li>Works fully offline: the whole editor ships inside the app</li>
+</ul>
+
+<b>Updates</b>
+The F-Droid build never downloads anything on its own. You can opt in to editor updates from the project site under Preferences ▸ General ▸ Update automatically, or press Update to check once.

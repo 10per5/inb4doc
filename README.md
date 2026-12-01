@@ -8,7 +8,7 @@
 
 </div>
 
-A markdown wiki with live WYSIWYG editing and static site export via Hugo Book.
+A markdown-first editor with plugins and extended features — multiplatform (web, desktop, mobile), interconnected through providers.
 
 ## Quick Start
 

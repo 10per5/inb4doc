@@ -22,6 +22,7 @@ export enum AppFunc {
   ProjectPicker = 1 << 13,
   SafProvider = 1 << 14,
   MobileDock = 1 << 15,
+  RemoteUpdates = 1 << 16,
 }
 
 export const BUILD_MODE_NAMES: Record<BuildMode, string> = {
@@ -74,16 +75,25 @@ export const SUPPORTED_MODES: Record<AppFunc, number> = {
     BuildMode.WebRemote |
     BuildMode.GuiDesktop,
   // Build-time-only packaging flag: ship the complete local bundle (no thin
-  // shell, empty UPDATE_BASE) so the build never fetches remotely. Default-on
-  // for web-local (`bun dev` serves a full self-contained bundle and updates
-  // from itself), web-remote (the SW serves the whole public/) and gui-desktop
-  // (self-contained read-only install — the Dockerfile/editor_root payload).
-  // A thin shell is just the absence of FullBundle (GuiMobile only): it ships
-  // the core boot set + updater and downloads the editor on first run, so the
+  // shell) so the app boots with every chunk on disk. On for every mode:
+  // web-local (`bun dev` serves a full self-contained bundle and updates from
+  // itself), web-remote (the SW serves the whole public/), gui-desktop
+  // (self-contained read-only install — the Dockerfile/editor_root payload) and
+  // gui-mobile (the APK ships the whole editor and updates remotely, see
+  // RemoteUpdates). A thin shell is just the absence of FullBundle: it ships the
+  // core boot set + updater and downloads the editor on first run, so the
   // lazy-load mechanism keys off !FullBundle — one flag, one build decision.
-  // FULL_BUNDLE=1 is gone — this mask is the only switch.
+  // A thin mode must also carry RemoteUpdates, or it has nothing to boot.
   [AppFunc.FullBundle]:
-    BuildMode.WebLocal | BuildMode.WebRemote | BuildMode.GuiDesktop,
+    BuildMode.WebLocal |
+    BuildMode.WebRemote |
+    BuildMode.GuiDesktop |
+    BuildMode.GuiMobile,
+  // Build-time: keep UPDATE_BASE (the fetch updater) on a FullBundle build. The
+  // APK ships the full editor and pulls newer versions from the /mobile
+  // deployment automatically by default; the user can turn that off and update
+  // by hand (Preferences ▸ General) — the gate is prefsStore.mobileAutoUpdate.
+  [AppFunc.RemoteUpdates]: BuildMode.GuiMobile,
 };
 
 let _currentMode: BuildMode | null = null;

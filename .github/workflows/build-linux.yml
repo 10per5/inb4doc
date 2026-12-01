@@ -22,10 +22,10 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache apt packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /var/cache/apt
           key: apt-trixie-qt6-20260411
@@ -55,7 +55,7 @@ jobs:
 
       - name: Cache CMake
         id: cache-cmake
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /usr/local/cmake
           key: cmake-4.4.0-rc1-linux
@@ -78,14 +78,14 @@ jobs:
 
       - name: Cache Saucer source
         id: cache-saucer-src
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/saucer-src
           key: saucer-src-${{ env.SAUCER_COMMIT }}
 
       - name: Cache Saucer build
         id: cache-saucer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: gui/${{ env.SAUCER_DIR }}
           key: saucer-linux-${{ env.SAUCER_COMMIT }}-${{ env.SAUCER_DIR }}
@@ -143,7 +143,7 @@ jobs:
         working-directory: gui
 
       - name: Cache Bun packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('editor/bun.lock', 'editor/package.json') }}
@@ -178,7 +178,7 @@ jobs:
           echo "version=$ver" >> $GITHUB_OUTPUT
 
       # - name: Upload artifact
-      #   uses: actions/upload-artifact@v4
+      #   uses: actions/upload-artifact@v7
       #   with:
       #     name: inb4doc-linux-x64-${{ steps.version.outputs.version }}
       #     path: inb4doc-*.tar.gz

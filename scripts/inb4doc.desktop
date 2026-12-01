@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=inb4doc
-Comment=Local-first Markdown editor
+Comment=Markdown-first editor with plugins, across web, desktop and mobile
 Exec=/opt/inb4doc/inb4doc-gui %u
 Icon=/opt/inb4doc/icon.png
 Terminal=false

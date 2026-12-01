@@ -1,11 +1,12 @@
 # inb4doc android builder
 #
-# Produces: /output/apk/app-debug.apk
+# Produces: /output/apk/inb4doc.apk — the release build, unsigned unless the
+# INB4DOC_KEYSTORE* env vars are passed through (see android/app/build.gradle.kts).
 #
 # Usage (from editor/):
 #   docker build -t inb4doc-android -f images/android.Dockerfile .
 #   docker create --name tmp inb4doc-android
-#   docker cp tmp:/output/apk/app-debug.apk ./android/bin/
+#   docker cp tmp:/output/apk/inb4doc.apk ./android/bin/
 #   docker rm tmp
 
 FROM oven/bun:1 AS editor-build
@@ -49,14 +50,14 @@ RUN wget -qO /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.
     && rm /tmp/gradle.zip
 ENV PATH="${PATH}:/opt/gradle-8.11.1/bin"
 
-WORKDIR /build
+# Mirrors the repo layout: the Gradle build reads ../package.json for the version.
+WORKDIR /editor/android
+COPY package.json /editor/package.json
 
-# Editor static assets (from editor-build stage). dist/ is the THIN shell
-# (GuiMobile): the eager core boot set + updater loader only. The first run
-# downloads the live editor from update-base into the writable data dir via the
-# fetch updater, exactly like GuiDesktop. Bundling the full public/ here would
-# defeat the thin wrapper AND re-trigger a redundant first-run download on top
-# of a complete bundle (gui-mobile now carries a default update-base).
+# Editor static assets (from editor-build stage). dist/ is the FULL bundle
+# (GuiMobile is FullBundle + RemoteUpdates): the APK boots offline with every
+# chunk, and newer versions come from update-base automatically unless the
+# user turns that off (Preferences ▸ General).
 COPY --from=editor-build /src/dist/ editor-public/
 
 # Android project source
@@ -72,9 +73,9 @@ RUN mkdir -p app/src/main/assets/editor \
 RUN echo "sdk.dir=${ANDROID_HOME}" > local.properties
 
 RUN --mount=type=cache,target=/root/.gradle \
-    gradle --no-daemon assembleDebug
+    gradle --no-daemon assembleRelease
 
 # ── Output ─────────────────────────────────────────────────────────────
 FROM scratch
-COPY --from=apk-build /build/app/build/outputs/apk/debug/app-debug.apk /output/apk/app-debug.apk
+COPY --from=apk-build /editor/android/app/build/outputs/apk/release/app-release-unsigned.apk /output/apk/inb4doc.apk
 CMD ["true"]

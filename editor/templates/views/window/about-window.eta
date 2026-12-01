@@ -1,7 +1,7 @@
 <div class="about-hero">
   <span class="about-logo"><%~ it.icons.bookStack %></span>
   <span class="about-hero-text">
-    <p class="about-tagline">A WYSIWYG markdown wiki for the <code>inb4doc</code> project.</p>
+    <p class="about-tagline">A markdown-first, plugin-driven editor for web, desktop and mobile.</p>
     <% if (it.version) { %><p class="about-version">Version <%= it.version %></p><% } %>
   </span>
 </div>

@@ -78,9 +78,9 @@ export function writeThinShell(publicDir: string, outDir: string): void {
 // public/ — index.html, every chunk (including Part D's lazy editor /
 // node_imports / dialog pots), all css, sw.js, and the static icons. The
 // Android assets/editor/ dir is built from this, so the APK serves every
-// resource locally with nothing to fetch. sw.js / assets/manifest.json are
-// inert here (the SW never registers under file:// and the empty update-base
-// disables the fetch updater), but keeping a pure copy costs nothing.
+// resource locally with nothing to fetch on first run (later updates come
+// via RemoteUpdates). sw.js is inert here (the SW never registers
+// under file:// or app://), but keeping a pure copy costs nothing.
 export function writeFullBundle(publicDir: string, outDir: string): void {
   rmSync(outDir, { recursive: true, force: true })
   cpSync(publicDir, outDir, { recursive: true })

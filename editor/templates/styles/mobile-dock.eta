@@ -4,7 +4,7 @@
 /* Slim topbar + bottom padding: gui-mobile always; web-local only under the
  * mobile-layout class (set pre-paint in shell.eta from UA/viewport). On
  * desktop-layout the full topbar/sidebar/meta show and the dock is hidden. */
-<% if (it.webAdaptive) { %>
+<% if (it.viewportLayout) { %>
 .desktop-layout #dock,
 .desktop-layout #edit-toolbar {
   display: none;
@@ -225,28 +225,6 @@
   right: 0;
 }
 
-/* File dropdown (right section): the panel would otherwise start at its
- * trigger's left edge and run off the right margin, and its grouped submenus
- * open even further right. Anchor the panel (and the shared --right flip) to
- * the mount's right edge and let every nested level grow leftward instead.
- * The trigger is icon-only on purpose — a "File ▾" label was wide enough to
- * push the whole row past the viewport on a 390px phone. */
-.book-layout .app-toolbar .toolbar-section-right .toolbar-menu,
-.book-layout .app-toolbar .toolbar-section-right .toolbar-menu.toolbar-menu--right {
-  left: auto;
-  right: 0;
-}
-
-.book-layout .app-toolbar .toolbar-section-right .toolbar-menu .menu-item-submenu .menu-submenu {
-  left: auto;
-  right: 100%;
-}
-
-.book-layout .app-toolbar .toolbar-file-btn {
-  min-width: 32px;
-  padding: 0 0.2rem;
-}
-
 <% } else { %>
 /* Slim topbar: menus + save only (formatting lives in the edit toolbar).
  * Fixed (not sticky) so it stays at the top of the visible area even when the
@@ -335,6 +313,31 @@
   padding-top: 48px;
 }
 <% } %>
+
+/* File dropdown (right section): the panel would otherwise start at its
+ * trigger's left edge and run off the right margin, and its grouped submenus
+ * open even further right. Anchor the panel (and the shared --right flip) to
+ * the mount's right edge and let every nested level grow leftward instead.
+ * The trigger is icon-only on purpose — a "File ▾" label was wide enough to
+ * push the whole row past the viewport on a 390px phone.
+ * Shared by both topbar branches above: it used to live only in the
+ * viewportLayout one, so on gui-mobile (the APK) every File submenu — Share,
+ * Compress, View, More, Recent Projects — flew out off the right screen edge. */
+.book-layout .app-toolbar .toolbar-section-right .toolbar-menu,
+.book-layout .app-toolbar .toolbar-section-right .toolbar-menu.toolbar-menu--right {
+  left: auto;
+  right: 0;
+}
+
+.book-layout .app-toolbar .toolbar-section-right .toolbar-menu .menu-item-submenu .menu-submenu {
+  left: auto;
+  right: 100%;
+}
+
+.book-layout .app-toolbar .toolbar-file-btn {
+  min-width: 32px;
+  padding: 0 0.2rem;
+}
 
 /* Mobile: the topbar is editor-chrome, hidden on every other view. The
  * [hidden] attribute must beat .app-toolbar { display: flex } in layout.css. */
