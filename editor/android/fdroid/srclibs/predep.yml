@@ -1,6 +1,0 @@
-# Draft srclib — copy to srclibs/predep.yml in fdroiddata. The recipe's
-# prebuild builds predep from this checkout instead of downloading the release
-# binary the GitHub workflows use. Fill in the build command in
-# ../inb4doc.editor.yml (prebuild, first line) for predep's toolchain.
-RepoType: git
-Repo: https://github.com/10per5/predep.git

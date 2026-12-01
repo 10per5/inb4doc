@@ -1,7 +1,7 @@
 # Draft F-Droid recipe for inb4doc. This file is NOT read from this repo:
 # copy it to metadata/inb4doc.editor.yml in a fork of
-# https://gitlab.com/fdroid/fdroiddata and open a merge request there (with
-# srclibs/predep.yml → srclibs/predep.yml). See README.md next to this file.
+# https://gitlab.com/fdroid/fdroiddata and open a merge request there. See
+# README.md next to this file.
 #
 # Store text, icon and changelogs come from editor/android/app/fastlane/ (found
 # via subdir below) at the tagged commit, so they are not repeated here.
@@ -34,17 +34,16 @@ Builds:
       - curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.3.13/bun-linux-x64.zip
       - unzip -q /tmp/bun.zip -d /opt
       - ln -s /opt/bun-linux-x64/bun /usr/local/bin/bun
-    srclibs:
-      - predep@v0.0.2
     gradle:
       - yes
     # The editor is built in prebuild so the scanner can delete node_modules
     # (prebuilt native npm binaries: Farm, Tailwind's oxide) before Gradle runs;
     # only the bundled editor/dist ends up in the APK.
     prebuild:
-      - cd $$predep$$ && <BUILD PREDEP FROM SOURCE> && cd -
+      # Same copies as predep's root `init` stage (editor part only).
       - cd ../../..
-      - $$predep$$/<path/to/built/predep> --privileged $(awk '$1=="package:"{print $2}' .github/predep-shas.yml) init
+      - cp images/favicon.ico images/inb4doc-32.png images/inb4doc-256.png images/inb4doc-512.png images/opengraph.png editor/static/
+      - cp images/inb4doc-32.png editor/static/favicon.png
       - cd editor
       - bun install --frozen-lockfile
       - BUILD_MODE=gui-mobile UPDATES_OPT_IN=1 LIVE_URL_BASE=/inb4doc UPDATE_BASE=https://10per5.github.io/inb4doc/editor-live/mobile bun run build

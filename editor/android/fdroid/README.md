@@ -6,7 +6,6 @@ in **their** repo, not ours. This folder holds the drafts:
 | File | Goes to (in fdroiddata) |
 |---|---|
 | `inb4doc.editor.yml` | `metadata/inb4doc.editor.yml` |
-| `srclibs/predep.yml` | `srclibs/predep.yml` |
 
 Store text, icon and changelogs are in `app/fastlane/metadata/android/en-US/`.
 F-Droid finds them there because the recipe's `subdir` is `editor/android/app`
@@ -17,10 +16,9 @@ and GitHub signing are in `docs/RELEASE.md`.
 ## Submitting
 
 1. Tag the release (`build(vX.Y.Z)` on main → the workflow creates `vX.Y.Z`).
-2. Fork https://gitlab.com/fdroid/fdroiddata and copy the two files in.
-3. Fill in the predep build lines (`<BUILD PREDEP FROM SOURCE>`).
-4. Test locally: `fdroid readmeta && fdroid lint inb4doc.editor && fdroid build -v -l inb4doc.editor`.
-5. Open the merge request. Reviewers usually ask follow-up questions there.
+2. Fork https://gitlab.com/fdroid/fdroiddata and copy the recipe in.
+3. Test locally: `fdroid readmeta && fdroid lint inb4doc.editor && fdroid build -v -l inb4doc.editor`.
+4. Open the merge request. Reviewers usually ask follow-up questions there.
 
 ## What the F-Droid build changes
 
@@ -32,10 +30,11 @@ and GitHub signing are in `docs/RELEASE.md`.
   keeps updates on by default.
 - **Unsigned release.** Without `INB4DOC_KEYSTORE`, `assembleRelease` leaves the
   APK unsigned, and F-Droid signs it with its own key.
-- **predep from source.** The GitHub workflows download the predep release
-  binary. F-Droid only allows built-from-source tools, so the recipe builds it
-  from the `predep` srclib. On this path predep only runs `init`, which copies
-  the shared icons into `editor/static/`.
+- **No predep.** The GitHub workflows run predep's `init` stage to copy the
+  shared icons from `images/` into `editor/static/`. The recipe does those
+  copies with plain `cp` instead, so F-Droid doesn't have to build predep from
+  source. If the editor entries of `init` in the root `predep.toml` change,
+  update the `cp` lines in `prebuild` to match.
 
 ## Bun
 
