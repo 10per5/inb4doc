@@ -8,8 +8,9 @@ in **their** repo, not ours. This folder holds the drafts:
 | `inb4doc.editor.yml` | `metadata/inb4doc.editor.yml` |
 | `srclibs/predep.yml` | `srclibs/predep.yml` |
 
-Store text, icon and changelogs are in `fastlane/metadata/android/en-US/` at the
-repo root. F-Droid reads that folder from the tagged commit. Add
+Store text, icon and changelogs are in `app/fastlane/metadata/android/en-US/`.
+F-Droid finds them there because the recipe's `subdir` is `editor/android/app`
+(the other allowed spot is the repo root), and reads them from the tagged commit. Add
 `changelogs/<versionCode>.txt` for every release. Versioning, the release steps
 and GitHub signing are in `docs/RELEASE.md`.
 

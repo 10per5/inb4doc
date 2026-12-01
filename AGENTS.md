@@ -14,7 +14,6 @@ work lands and refer to the matching one before writing or editing code.
 | `hugo-view/` | SSG — Hugo + Book theme; renders `content/` into a static site (`hugo-view::build`). | — |
 | `gui/` | Native desktop shell — Saucer + Qt6 WebEngine wrapping the editor (`gui::build`). | — |
 | `scripts/` | Install / release helper scripts (`install.sh`, `install.cmd`). | — |
-| `fastlane/` | F-Droid store listing (title, descriptions, icon, `changelogs/<versionCode>.txt`). Recipe drafts live in `editor/android/fdroid/`. | — |
 | `images/` | Branding / docs assets (favicon, app icons, opengraph). | — |
 | `predep.toml` | Root predep manifest that links the subprojects; each subproject has its own `predep.toml` declaring its stages. | — |
 

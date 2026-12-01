@@ -22,7 +22,7 @@ Checks:
 ## Release steps
 
 1. Bump `editor/package.json` on the `vX.Y.Z` branch.
-2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (e.g.
+2. Add `editor/android/app/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (e.g.
    `800.txt` for 0.0.8). F-Droid names changelogs by versionCode, not by
    version name. Max 500 characters.
 3. Merge to `main` with a `build(vX.Y.Z)` commit. The Android workflow builds

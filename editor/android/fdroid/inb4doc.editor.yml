@@ -3,8 +3,8 @@
 # https://gitlab.com/fdroid/fdroiddata and open a merge request there (with
 # srclibs/predep.yml → srclibs/predep.yml). See README.md next to this file.
 #
-# Store text, icon and changelogs come from fastlane/ at the repo root; F-Droid
-# picks those up from the tagged commit, so they are not repeated here.
+# Store text, icon and changelogs come from editor/android/app/fastlane/ (found
+# via subdir below) at the tagged commit, so they are not repeated here.
 
 Categories:
   - Writing
