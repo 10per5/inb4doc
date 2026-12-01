@@ -1,0 +1,95 @@
+name: Build Android APK
+
+on:
+  push:
+    # branches: ["main"]
+    branches: ["**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GRADLE_VERSION: 8.11.1
+  ANDROID_PLATFORM: android-35
+  ANDROID_BUILD_TOOLS: 35.0.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Checkout + predep `init` (distributes the shared icons the editor build needs).
+      - uses: ./.github/actions/setup
+
+      # Thin shell (dist/), same as images/android.Dockerfile: the first run pulls
+      # the live editor from the /mobile deployment via the fetch updater.
+      - uses: ./.github/actions/build-editor
+        with:
+          live-url-base: /inb4doc
+          build-mode: gui-mobile
+          update-base: https://10per5.github.io/inb4doc/editor-live/mobile
+
+      - name: Inject editor assets into Android project
+        run: |
+          rm -rf editor/android/app/src/main/assets/editor
+          mkdir -p editor/android/app/src/main/assets/editor
+          cp -r editor/dist/. editor/android/app/src/main/assets/editor/
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "platform-tools"
+          echo "sdk.dir=$ANDROID_HOME" > editor/android/local.properties
+
+      # The repo has no gradlew script, so pin the same Gradle the Dockerfile uses.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Build APK
+        working-directory: editor/android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Read version
+        id: version
+        run: |
+          msg="${{ github.event.head_commit.message }}"
+          ver=$(echo "$msg" | grep -oP '(?<=^build\()v[0-9]+\.[0-9]+\.[0-9]+(?=(?:p[0-9]+)?\))' | head -n 1)
+          if [ -z "$ver" ]; then
+            ver="dev"
+          fi
+          echo "version=$ver" >> $GITHUB_OUTPUT
+
+      - name: Rename APK
+        run: cp editor/android/app/build/outputs/apk/debug/app-debug.apk inb4doc-android.apk
+
+      - name: Upload artifact
+        if: steps.version.outputs.version == 'dev'
+        uses: actions/upload-artifact@v4
+        with:
+          name: inb4doc-android-${{ github.sha }}
+          path: inb4doc-android.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: steps.version.outputs.version != 'dev'
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: ${{ steps.version.outputs.version }}
+          files: inb4doc-android.apk
+          generate_release_notes: false
