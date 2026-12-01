@@ -105,10 +105,9 @@ const context = {
   // gui-mobile. Web-local ships the dock markup too, but keeps sidebar/meta so
   // the desktop viewport (mobileDock off at runtime) shows the full chrome.
   dockReplacesChrome: modeNum === BuildMode.GuiMobile,
-  webAdaptive:
-    modeNum === BuildMode.WebLocal ||
-    modeNum === BuildMode.WebRemote ||
-    modeNum === BuildMode.GuiDesktop,
+  // Every host except gui-mobile serves the shell from an HTTP origin, so
+  // assets resolve against ASSET_BASE. gui-mobile boots a file:// copy.
+  assetBaseHref: modeNum !== BuildMode.GuiMobile,
 }
 
 const html = renderShell(eta, templatesSrc, context as Record<string, unknown>)
@@ -119,7 +118,11 @@ const styleFlags = {
   mobileCss: hasFlag(AppFunc.MobileCss),
   mobileDock: hasFlag(AppFunc.MobileDock),
   dockReplacesChrome: modeNum === BuildMode.GuiMobile,
-  webAdaptive:
+  // The layout is picked at runtime from the viewport width (shell.eta sets
+  // mobile-layout / desktop-layout pre-paint): web-local, web-remote and
+  // gui-desktop, including the 768–1199px tablet band. gui-mobile is always the
+  // phone layout, even on a tablet. Rules both layouts need belong outside it.
+  viewportLayout:
     modeNum === BuildMode.WebLocal ||
     modeNum === BuildMode.WebRemote ||
     modeNum === BuildMode.GuiDesktop,

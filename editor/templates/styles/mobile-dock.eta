@@ -4,7 +4,7 @@
 /* Slim topbar + bottom padding: gui-mobile always; web-local only under the
  * mobile-layout class (set pre-paint in shell.eta from UA/viewport). On
  * desktop-layout the full topbar/sidebar/meta show and the dock is hidden. */
-<% if (it.webAdaptive) { %>
+<% if (it.viewportLayout) { %>
 .desktop-layout #dock,
 .desktop-layout #edit-toolbar {
   display: none;
@@ -321,7 +321,7 @@
  * The trigger is icon-only on purpose — a "File ▾" label was wide enough to
  * push the whole row past the viewport on a 390px phone.
  * Shared by both topbar branches above: it used to live only in the
- * webAdaptive one, so on gui-mobile (the APK) every File submenu — Share,
+ * viewportLayout one, so on gui-mobile (the APK) every File submenu — Share,
  * Compress, View, More, Recent Projects — flew out off the right screen edge. */
 .book-layout .app-toolbar .toolbar-section-right .toolbar-menu,
 .book-layout .app-toolbar .toolbar-section-right .toolbar-menu.toolbar-menu--right {
