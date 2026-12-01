@@ -16,7 +16,7 @@ const DEFAULTS: WikiPrefs = {
   spellcheck: false,
   spellcheckLanguages: ["en"],
   followCaretToolbar: true,
-  mobileAutoUpdate: false,
+  mobileAutoUpdate: true,
   showTabs: true,
   customCss: "",
   markdownCompat: "modern",

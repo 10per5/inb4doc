@@ -45,12 +45,12 @@ const ASSET_BASE = SELF_BASE ? `${SELF_BASE}/` : ""
 const modeStr = process.env.BUILD_MODE || "web-local"
 const modeNum = NAME_TO_BUILD_MODE[modeStr] ?? BuildMode.WebLocal
 // FullBundle ships the complete local bundle: a thin shell is simply the
-// absence of FullBundle (GuiMobile only), so full builds write the full
-// public/ instead of the thin boot set, and UPDATE_BASE empties so the build
-// carries every chunk and never fetches remotely. Default-on for web-local
-// (`bun dev` — a full self-contained bundle that updates from itself),
-// web-remote (the SW serves the whole public/) and gui-desktop (read-only
-// install payload); gui-mobile stays thin-shell + remote update.
+// absence of FullBundle, so full builds write the full public/ instead of the
+// thin boot set, and UPDATE_BASE empties unless the mode carries RemoteUpdates.
+// On for every mode today: web-local (`bun dev` — a full self-contained bundle
+// that updates from itself), web-remote (the SW serves the whole public/),
+// gui-desktop (read-only install payload) and gui-mobile (full APK + opt-in
+// remote updates).
 const hasFlag = (func: AppFunc): boolean => !!(SUPPORTED_MODES[func] & modeNum)
 const fullBundle = hasFlag(AppFunc.FullBundle)
 
@@ -64,10 +64,12 @@ const MODE_UPDATE_SUBDIR: Partial<Record<BuildMode, string>> = {
   [BuildMode.GuiDesktop]: "/desktop",
   [BuildMode.GuiMobile]: "/mobile",
 }
-// An explicit UPDATE_BASE always wins (per-mode CI override). FullBundle
-// overrides both: an empty base disables the fetch updater entirely.
+// An explicit UPDATE_BASE always wins (per-mode CI override). A FullBundle
+// build without RemoteUpdates overrides both: an empty base disables the fetch
+// updater entirely.
+const remoteUpdates = !fullBundle || hasFlag(AppFunc.RemoteUpdates)
 const UPDATE_BASE = (
-  fullBundle ? "" : process.env.UPDATE_BASE || `${LIVE_BASE}${MODE_UPDATE_SUBDIR[modeNum] ?? ""}`
+  remoteUpdates ? process.env.UPDATE_BASE || `${LIVE_BASE}${MODE_UPDATE_SUBDIR[modeNum] ?? ""}` : ""
 ).replace(/\/+$/, "")
 
 const criticalCss = [

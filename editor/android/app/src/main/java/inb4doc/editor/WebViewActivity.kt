@@ -49,14 +49,15 @@ class WebViewActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
 
-    // Bundled editor: the thin shell ships inside the APK at assets/editor/.
-    // The fetch updater downloads the live editor into the writable data dir
+    // Bundled editor: the full editor ships inside the APK at assets/editor/.
+    // On an update (automatic by default), the fetch updater downloads the live
+    // editor into the writable data dir
     // (app-specific external storage: /sdcard/Android/data/<pkg>/files/JsStaticFs,
     // visible to the user like the desktop ~/.local/share/inb4doc/JsStaticFs).
     // Once the data dir holds an index.html, this activity boots THAT copy
-    // directly — a populated data dir wins over the bundled shell (Part C.1 W3),
-    // matching the desktop data layout (gui/src/platform.cpp) — and the bundled
-    // shell is only a first-run bootstrap until the updater's transfer + reload.
+    // directly — a populated data dir wins over the bundled copy (Part C.1 W3),
+    // matching the desktop data layout (gui/src/platform.cpp) — until a newer
+    // APK install clears it (dropDownloadsFromOlderInstall).
     // The URL path stays /editor/ (the APK asset mount); only the physical data
     // dir is JsStaticFs.
     private val assetEditorBase = "file:///android_asset/editor/"
@@ -64,6 +65,23 @@ class WebViewActivity : AppCompatActivity() {
     private fun dataEditorDir(): File =
         getExternalFilesDir(null)?.let { File(it, "JsStaticFs") }
             ?: File(filesDir, "JsStaticFs")
+
+    // The APK ships the full editor, so a freshly installed/upgraded APK must
+    // win over editor files downloaded under the previous install — otherwise
+    // the populated data dir keeps booting the older copy. The stamp records
+    // which install the downloads belong to; a mismatch clears them.
+    private fun dropDownloadsFromOlderInstall() {
+        val dir = dataEditorDir()
+        val stamp = File(dir.parentFile ?: filesDir, "JsStaticFs.install")
+        val current = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+        val recorded = if (stamp.isFile) stamp.readText().trim() else ""
+        if (recorded == current) return
+        if (dir.exists()) {
+            Log.i("inb4doc", "new APK install: clearing downloaded editor in $dir")
+            dir.deleteRecursively()
+        }
+        stamp.writeText(current)
+    }
 
     // Default content root (mobile equivalent of the desktop default
     // content_root): the app-specific external docs dir, Android/data/<pkg>/docs
@@ -340,9 +358,10 @@ class WebViewActivity : AppCompatActivity() {
         setContentView(content)
 
         // Boot the updater-downloaded copy of index.html once the data dir has
-        // one; the bundled thin shell is only the first-run bootstrap. Booting
-        // the bundled shell forever would loop: its build-time index hash never
+        // one (an update was applied). Booting the bundled copy while a
+        // downloaded one exists would loop: its build-time index hash never
         // matches the remote manifest, so the updater keeps reloading.
+        dropDownloadsFromOlderInstall()
         val dataIndex = File(dataEditorDir(), "index.html")
         webView.loadUrl(
             if (dataIndex.isFile) dataIndex.toURI().toString()

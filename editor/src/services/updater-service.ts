@@ -281,8 +281,8 @@ export async function applyRemoteUpdate(
   // still drive the loader. `important[0]` is the site root ("/" → index.html).
   const indexUrl = remoteUrl(manifest.important[0] ?? "/")
   const firstRun = !hasFunc(AppFunc.FullBundle) && !precached.has(indexUrl)
-  // Opt-in: after the first download nothing is pulled until the user asks
-  // (Preferences ▸ General ▸ Update) or turns automatic updates on.
+  // Automatic updates off (mobile pref, default on): nothing is pulled until
+  // the user asks (Preferences ▸ General ▸ Update) or turns them back on.
   if (!firstRun && !autoApply) return "deferred"
   if (!firstRun && urls.some((u) => !precached.has(u))) {
     appEvents.emit(AppEvent.UpdateAvailable)
